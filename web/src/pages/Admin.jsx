@@ -44,6 +44,26 @@ function OrderEditor({ session, teams, run, A }) {
       <button className="sub" onClick={() => setOpen(false)}>閉じる</button></div></div>);
 }
 
+function StatsImport({ season, run, A }) {
+  const [info, setInfo] = useState('');
+  const onFile = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      const rows = j.rows || []; let imported = 0; const unmatched = [];
+      for (let i = 0; i < rows.length; i += 400) {
+        setInfo(`取込中… ${i}/${rows.length}`);
+        const r = await A('/import/stats', { season_id: season.id, year: j.year, rows: rows.slice(i, i + 400) });
+        imported += r.imported; unmatched.push(...r.unmatched);
+      }
+      setInfo(`${j.year}年: ${imported}件を取り込みました。照合できなかった選手 ${unmatched.length}件（成績のみの選手や表記違い）。${unmatched.slice(0, 15).join('、')}${unmatched.length > 15 ? ' ほか' : ''}`);
+    } catch (err) { setInfo(err.message); }
+  };
+  return (<div className="card"><h3>成績データ取込（stats_import.json）</h3>
+    <p>scripts/fetch_stats.py で作成したファイルを選びます。再取込すると上書きされます。</p>
+    <input type="file" accept=".json" onChange={onFile} /><p>{info}</p></div>);
+}
+
 function BulkStatus({ season, run, A }) {
   const [text, setText] = useState('');
   const [rep, setRep] = useState(null);
@@ -108,6 +128,7 @@ export default function Admin() {
         {preview && <pre style={{ maxHeight: 200, overflow: 'auto' }}>{JSON.stringify(preview.summary || preview, null, 1).slice(0, 3000)}</pre>}
         {csvRows && <button onClick={() => run(() => A('/import/players/commit', { season_id: season.id, rows: csvRows }), '取込を確定しました')}>この内容で取込を確定</button>}</div>
 
+      <StatsImport season={season} run={run} A={A} />
       <BulkStatus season={season} run={run} A={A} />
 
       <div className="card"><h3>ログ・バックアップ</h3><div className="row">

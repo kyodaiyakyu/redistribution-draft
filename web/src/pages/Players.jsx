@@ -1,34 +1,78 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { api, posColor } from '../api.js';
 
 const TEAMS = { g: '巨人', t: '阪神', yb: 'DeNA', c: '広島', d: '中日', s: 'ヤクルト', h: 'ソフトバンク', f: '日本ハム', e: '楽天', l: '西武', m: 'ロッテ', bs: 'オリックス', v: 'ハヤテ', a: 'オイシックス' };
 const STATUS = { active: '現役', mlb: 'MLB', retired: '引退', other: 'その他' };
+const BAT = ['試合', '打席', '打数', '安打', '本塁打', '打点', '盗塁', '四球', '三振', '打率', '出塁率', '長打率'];
+const PIT = ['登板', '勝利', '敗北', 'セーブ', 'ホールド', '投球回', '三振', '四球', '自責点', '防御率'];
+const sortVal = (v) => { if (v == null || v === '' || v === '-') return -Infinity; const n = parseFloat(String(v).replace(/,/g, '')); return Number.isNaN(n) ? -Infinity : n; };
 
 export default function Players() {
   const [list, setList] = useState(null);
+  const [stats, setStats] = useState({});
+  const [year, setYear] = useState(null);
   const [q, setQ] = useState('');
   const [only, setOnly] = useState(false);
   const [team, setTeam] = useState('');
   const [cls, setCls] = useState('');
-  const [pos, setPos] = useState('');
   const [pool, setPool] = useState('');
-  useEffect(() => { api('/api/players').then(setList).catch(() => setList([])); }, []);
+  const [tab, setTab] = useState('pitcher'); // pitcher / batter
+  const [level, setLevel] = useState('first');
+  const [sort, setSort] = useState({ key: 'salary', dir: -1 });
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const [pl, st] = await Promise.all([api('/api/players'), api('/api/state')]);
+        setList(pl);
+        const y = st.season?.year;
+        setYear(y);
+        if (y) {
+          const rows = await api(`/api/stats?year=${y}`);
+          const m = {};
+          rows.forEach((r) => { m[`${r.player_id}|${r.level}|${r.kind}`] = r.data; });
+          setStats(m);
+        }
+      } catch { setList([]); }
+    })();
+  }, []);
+
+  const kind = tab === 'pitcher' ? 'pitching' : 'batting';
+  const cols = tab === 'pitcher' ? PIT : BAT;
+  const rows = useMemo(() => {
+    if (!list) return [];
+    const isP = (p) => p.position === '投手';
+    const nq = q.replace(/\s/g, '');
+    let r = list.filter((p) => (tab === 'pitcher' ? isP(p) : !isP(p)) && (!only || !p.drafted_by) && (!nq || p.name.replace(/\s/g, '').includes(nq))
+      && (!team || p.npb_team_code === team) && (!cls || p.roster_class === cls) && (!pool || p.pool === pool));
+    const get = (p) => (sort.key === 'salary' ? p.salary : sort.key === 'name' ? p.name : sortVal(stats[`${p.id}|${level}|${kind}`]?.[sort.key]));
+    r = [...r].sort((a, b) => { const x = get(a), y = get(b); return (x > y ? 1 : x < y ? -1 : 0) * sort.dir; });
+    return r;
+  }, [list, tab, only, q, team, cls, pool, sort, stats, level, kind]);
+
   if (!list) return <p>読み込み中…</p>;
-  const rows = list.filter((p) => (!only || !p.drafted_by) && (!q || p.name.replace(/\s/g, '').includes(q.replace(/\s/g, '')))
-    && (!team || p.npb_team_code === team) && (!cls || p.roster_class === cls) && (!pos || p.position === pos) && (!pool || p.pool === pool));
+  const th = (key, label) => (<th key={key} style={{ cursor: 'pointer' }} onClick={() => setSort((s) => ({ key, dir: s.key === key ? -s.dir : -1 }))}>{label}{sort.key === key ? (sort.dir < 0 ? ' ▼' : ' ▲') : ''}</th>);
+  const hasStats = Object.keys(stats).length > 0;
   return (<>
     <div className="row">
+      <button className={tab === 'pitcher' ? '' : 'sub'} onClick={() => setTab('pitcher')}>投手</button>
+      <button className={tab === 'batter' ? '' : 'sub'} onClick={() => setTab('batter')}>野手</button>
+      <span>成績:</span>
+      <select value={level} onChange={(e) => setLevel(e.target.value)}><option value="first">{year}年 1軍</option><option value="farm">{year}年 ファーム</option></select>
       <input placeholder="選手名で検索" value={q} onChange={(e) => setQ(e.target.value)} />
       <select value={team} onChange={(e) => setTeam(e.target.value)}><option value="">全球団</option>{Object.entries(TEAMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
       <select value={cls} onChange={(e) => setCls(e.target.value)}><option value="">支配下+育成</option><option value="shihaka">支配下</option><option value="ikusei">育成</option></select>
-      <select value={pos} onChange={(e) => setPos(e.target.value)}><option value="">全守備</option>{['投手', '捕手', '内野手', '外野手'].map((x) => <option key={x}>{x}</option>)}</select>
       <select value={pool} onChange={(e) => setPool(e.target.value)}><option value="">再分配+新加入</option><option value="redistribution">再分配</option><option value="newcomer">新加入</option></select>
       <label><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> 未指名のみ</label>
-      <b>{rows.length}名 / 全{list.length}名</b>
+      <b>{rows.length}名</b>
     </div>
-    <div className="scroll" style={{ maxHeight: '75vh' }}><table><thead><tr><th>選手</th><th>元球団</th><th>区分</th><th>守備</th><th>年俸(万)</th><th>状態</th><th>指名</th></tr></thead>
-      <tbody>{rows.map((p) => (<tr key={p.id} style={{ background: posColor(p.position) }}>
+    {!hasStats && <p className="err">成績データが未取込です（管理画面の「成績データ取込」）。</p>}
+    <div className="scroll" style={{ maxHeight: '75vh' }}><table><thead><tr>
+      {th('name', '選手')}<th>元球団</th><th>区分</th><th>守備</th>{th('salary', '年俸(万)')}<th>状態</th><th>指名</th>
+      {cols.map((c) => th(c, c))}</tr></thead>
+      <tbody>{rows.map((p) => { const s = stats[`${p.id}|${level}|${kind}`]; return (<tr key={p.id} style={{ background: posColor(p.position) }}>
         <td>{p.name}</td><td>{TEAMS[p.npb_team_code] || p.npb_team_code || ''}</td><td>{p.pool === 'newcomer' ? '新加入' : '再分配'}/{p.roster_class === 'ikusei' ? '育成' : '支配下'}</td>
-        <td>{p.position}</td><td>{p.salary}</td><td>{STATUS[p.status] || p.status}</td><td>{p.drafted_by ? '済' : ''}</td></tr>))}</tbody></table></div>
+        <td>{p.position}</td><td>{p.salary}</td><td>{STATUS[p.status] || p.status}</td><td>{p.drafted_by ? '済' : ''}</td>
+        {cols.map((c) => <td key={c} style={{ textAlign: 'right' }}>{s?.[c] ?? ''}</td>)}</tr>); })}</tbody></table></div>
   </>);
 }
