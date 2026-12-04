@@ -1,4 +1,15 @@
-const TOKEN_KEY = 'kbs_token';
+// リハーサル: URLの ?season=ID を、このタブの間だけ覚える（本番のログイン情報とは別に保存する）
+let SEASON = null;
+try {
+  const q = new URLSearchParams(window.location.search).get('season');
+  if (q === 'off') sessionStorage.removeItem('kbs_season');
+  else if (q) sessionStorage.setItem('kbs_season', q);
+  SEASON = sessionStorage.getItem('kbs_season');
+} catch {}
+export const rehearsalSeason = () => SEASON;
+const TOKEN_KEY = SEASON ? 'kbs_token_rehearsal' : 'kbs_token';
+export const exitRehearsal = () => { try { sessionStorage.removeItem('kbs_season'); } catch {} window.location.href = '/'; };
+const withSeason = (path) => (SEASON && /^\/api\/(state|players|picks)(\?|$)/.test(path) ? path + (path.includes('?') ? '&' : '?') + 'season=' + SEASON : path);
 export const getToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
 export const setToken = (t) => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {} };
 
@@ -6,7 +17,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   const t = getToken();
   if (t) headers.Authorization = `Bearer ${t}`;
-  const res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+  const res = await fetch(withSeason(path), { method, headers, body: body ? JSON.stringify(body) : undefined });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `エラー (${res.status})`);
   return data;

@@ -44,6 +44,24 @@ function OrderEditor({ session, teams, run, A }) {
       <button className="sub" onClick={() => setOpen(false)}>閉じる</button></div></div>);
 }
 
+
+function RehearsalCard({ run, A }) {
+  const [list, setList] = useState([]);
+  const [pin, setPin] = useState('0000');
+  const load = () => api('/api/seasons').then((r) => setList(r.filter((x) => x.status === 'rehearsal'))).catch(() => {});
+  useEffect(() => { load(); }, []);
+  const r = list[0];
+  return (<div className="card"><h3>リハーサル（練習用シーズン）</h3>
+    <p>本番のチーム・選手をコピーした練習用のシーズンです。本番の指名には影響せず、Discordへの通知も送られません。持ち時間は各セッション1分、夜間停止はなしで作られます。</p>
+    {!r ? (<div className="row"><label>全チーム共通のPIN <input value={pin} onChange={(e) => setPin(e.target.value)} size={8} /></label>
+      <button onClick={() => run(async () => { await A('/rehearsal', { pin }); load(); }, 'リハーサル用シーズンを作成しました')}>リハーサル用シーズンを作成</button></div>)
+      : (<div className="row"><b>{r.name}</b>
+        <a href={`/?season=${r.id}`}>リハーサルを開く</a>
+        <a href={`/admin?season=${r.id}`}>リハーサルの管理画面</a>
+        <button className="sub" onClick={() => confirm('リハーサル用シーズンを削除します。よろしいですか？') && run(async () => { await A(`/rehearsal/${r.id}`, null, 'DELETE'); load(); }, '削除しました')}>削除</button></div>)}
+    <p>リハーサルは別のタブで開きます。管理者ログインとチームログインは、本番とは別にやり直しが必要です。</p></div>);
+}
+
 function StatsImport({ season, run, A }) {
   const [info, setInfo] = useState('');
   const onFile = async (e) => {
@@ -128,6 +146,7 @@ export default function Admin() {
         {preview && <pre style={{ maxHeight: 200, overflow: 'auto' }}>{JSON.stringify(preview.summary || preview, null, 1).slice(0, 3000)}</pre>}
         {csvRows && <button onClick={() => run(() => A('/import/players/commit', { season_id: season.id, rows: csvRows }), '取込を確定しました')}>この内容で取込を確定</button>}</div>
 
+      <RehearsalCard run={run} A={A} />
       <StatsImport season={season} run={run} A={A} />
       <BulkStatus season={season} run={run} A={A} />
 

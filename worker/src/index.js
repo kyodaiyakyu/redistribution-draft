@@ -33,8 +33,8 @@ async function audit(db, actor, action, detail) {
 
 async function currentSeason(db, seasonId) {
   if (seasonId) return getSeason(db, seasonId);
-  return db.prepare(`SELECT * FROM seasons WHERE status != 'archived' ORDER BY year DESC LIMIT 1`).first()
-    || db.prepare('SELECT * FROM seasons ORDER BY year DESC LIMIT 1').first();
+  return db.prepare(`SELECT * FROM seasons WHERE status NOT IN ('archived', 'rehearsal') ORDER BY year DESC LIMIT 1`).first()
+    || db.prepare(`SELECT * FROM seasons WHERE status != 'rehearsal' ORDER BY year DESC LIMIT 1`).first();
 }
 
 // 認証ミドルウェア
@@ -241,7 +241,7 @@ admin.post('/seasons', async (c) => {
   const b = await c.req.json();
   const year = Number(b.year);
   if (await db.prepare('SELECT 1 FROM seasons WHERE year = ?').bind(year).first()) throw new AppError('その年度は作成済みです');
-  const prev = await db.prepare('SELECT * FROM seasons ORDER BY year DESC LIMIT 1').first();
+  const prev = await db.prepare(`SELECT * FROM seasons WHERE status != 'rehearsal' ORDER BY year DESC LIMIT 1`).first();
   const r = await db.prepare(`INSERT INTO seasons (year, name, salary_cap, shihaka_limit, night_pause_enabled, night_pause_start, night_pause_end, reminder_before_min)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).bind(year, b.name || `KBS再分配ドラフト${year}`,
     prev?.salary_cap ?? 430000, prev?.shihaka_limit ?? 70, prev?.night_pause_enabled ?? 1, prev?.night_pause_start ?? '00:00', prev?.night_pause_end ?? '06:00', prev?.reminder_before_min ?? 120).run();
@@ -266,6 +266,72 @@ admin.post('/seasons', async (c) => {
   await db.batch(stmts);
   await audit(db, 'admin', 'create_season', { year });
   return c.json({ id: seasonId });
+});
+
+// ===== リハーサル（本番をコピーした架空シーズン。通知は送らない） =====
+admin.post('/rehearsal', async (c) => {
+  const db = c.env.DB;
+  const b = await c.req.json().catch(() => ({}));
+  const pin = String(b.pin || '0000');
+  if (!/^\d{4,8}$/.test(pin)) throw new AppError('PINは4〜8桁の数字にしてください');
+  if (await db.prepare(`SELECT 1 FROM seasons WHERE status = 'rehearsal'`).first()) throw new AppError('リハーサル用シーズンが既にあります。先に削除してください');
+  const base = await currentSeason(db);
+  if (!base) throw new AppError('本番のシーズンがありません');
+  const year = 9001;
+  const r = await db.prepare(`INSERT INTO seasons (year, name, status, salary_cap, shihaka_limit, night_pause_enabled, night_pause_start, night_pause_end, reminder_before_min)
+    VALUES (?, ?, 'rehearsal', ?, ?, 0, '00:00', '06:00', 0)`).bind(year, `【リハーサル】${base.name}`, base.salary_cap, base.shihaka_limit).run();
+  const sid = r.meta.last_row_id;
+  const { results: bt } = await db.prepare('SELECT * FROM season_teams WHERE season_id = ? ORDER BY id').bind(base.id).all();
+  const teamIds = [];
+  for (const t of bt) {
+    const ins = await db.prepare(`INSERT INTO season_teams (season_id, franchise_id, name, short_name, color, owner_name, auto_mode) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .bind(sid, t.franchise_id, t.name, t.short_name, t.color, t.owner_name, t.auto_mode).run();
+    const id = ins.meta.last_row_id;
+    teamIds.push(id);
+    await db.prepare('UPDATE season_teams SET pin_hash = ? WHERE id = ?').bind(await pinHash(c.env, id, pin), id).run();
+  }
+  const sessionIds = [];
+  for (const d of SESSION_DEFS) {
+    const ins = await db.prepare(`INSERT INTO draft_sessions (season_id, kind, seq, label, pool, roster_class, has_first_round_bid, cap_applies, counts_shihaka_limit, max_rounds, time_limit_min)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`).bind(sid, d.kind, d.seq, d.label, d.pool, d.roster_class, d.bid, d.cap, d.limit, d.max).run();
+    sessionIds.push(ins.meta.last_row_id);
+  }
+  const stmts = [];
+  for (const sessionId of sessionIds) teamIds.forEach((tid, i) => stmts.push(db.prepare('INSERT INTO draft_orders (session_id, slot, season_team_id) VALUES (?, ?, ?)').bind(sessionId, i + 1, tid)));
+  await db.batch(stmts);
+  // 選手(指名状況は引き継がない)と成績をコピー
+  await db.prepare(`INSERT INTO season_players (season_id, player_id, pool, roster_class, npb_team_code, status, position, pitcher_role, salary, newcomer_type, uniform_no, note)
+    SELECT ?, player_id, pool, roster_class, npb_team_code, status, position, pitcher_role, salary, newcomer_type, uniform_no, note FROM season_players WHERE season_id = ?`).bind(sid, base.id).run();
+  await db.prepare(`INSERT INTO player_stats (player_id, year, level, kind, team_code, data_json)
+    SELECT player_id, ?, level, kind, team_code, data_json FROM player_stats WHERE year = ?`).bind(year, base.year).run();
+  await audit(db, 'admin', 'create_rehearsal', { season_id: sid });
+  return c.json({ id: sid, year, pin });
+});
+
+admin.delete('/rehearsal/:id', async (c) => {
+  const db = c.env.DB;
+  const id = Number(c.req.param('id'));
+  const s = await db.prepare('SELECT * FROM seasons WHERE id = ?').bind(id).first();
+  if (!s || s.status !== 'rehearsal') throw new AppError('リハーサル用シーズンではないため削除できません', 400);
+  const T = '(SELECT id FROM season_teams WHERE season_id = ?)';
+  const S = '(SELECT id FROM draft_sessions WHERE season_id = ?)';
+  await db.batch([
+    db.prepare(`DELETE FROM auth_sessions WHERE season_team_id IN ${T}`).bind(id),
+    db.prepare(`DELETE FROM push_subscriptions WHERE season_team_id IN ${T}`).bind(id),
+    db.prepare(`DELETE FROM queue_entries WHERE session_id IN ${S}`).bind(id),
+    db.prepare(`DELETE FROM team_session_states WHERE session_id IN ${S}`).bind(id),
+    db.prepare(`DELETE FROM bids WHERE bid_round_id IN (SELECT id FROM bid_rounds WHERE session_id IN ${S})`).bind(id),
+    db.prepare(`DELETE FROM bid_rounds WHERE session_id IN ${S}`).bind(id),
+    db.prepare('DELETE FROM picks WHERE season_id = ?').bind(id),
+    db.prepare(`DELETE FROM draft_orders WHERE session_id IN ${S}`).bind(id),
+    db.prepare('DELETE FROM draft_sessions WHERE season_id = ?').bind(id),
+    db.prepare('DELETE FROM season_players WHERE season_id = ?').bind(id),
+    db.prepare('DELETE FROM player_stats WHERE year = ?').bind(s.year),
+    db.prepare('DELETE FROM season_teams WHERE season_id = ?').bind(id),
+    db.prepare('DELETE FROM seasons WHERE id = ?').bind(id),
+  ]);
+  await audit(db, 'admin', 'delete_rehearsal', { season_id: id });
+  return c.json({ ok: true });
 });
 
 admin.put('/seasons/:id', async (c) => {

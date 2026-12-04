@@ -6,6 +6,7 @@ import Players from './pages/Players.jsx';
 import Play from './pages/Play.jsx';
 import Admin from './pages/Admin.jsx';
 import Export from './pages/Export.jsx';
+import { rehearsalSeason, exitRehearsal } from './api.js';
 import './style.css';
 
 createRoot(document.getElementById('root')).render(
@@ -18,6 +19,7 @@ createRoot(document.getElementById('root')).render(
       <NavLink to="/export">出力</NavLink>
       <NavLink to="/admin">管理</NavLink>
     </header>
+    {rehearsalSeason() && <div style={{ background: '#ff9800', color: '#000', padding: '6px 12px', fontWeight: 'bold' }}>リハーサル中です（本番ではありません。通知は送られません） <button className="sub" onClick={exitRehearsal}>本番に戻る</button></div>}
     <main>
       <Routes>
         <Route path="/" element={<Board />} />

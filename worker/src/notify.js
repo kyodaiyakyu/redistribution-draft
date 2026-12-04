@@ -1,9 +1,18 @@
 // 通知（Discord Webhook）。キューに積み、送信可能時刻を過ぎたものを送る
 
+// dedupeKey は `種別:セッションID:...` の形。リハーサル用シーズンのセッションなら送信せず skipped にする
+const SESSION_KEY = /^(?:start|pause|resume|turn|done|pick|fin|auto|remind|bidopen|bidclose|lottery):(\d+)/;
+
 export async function queueNotification(db, { kind, dedupeKey, sendAfter, teamId, text }) {
+  let status = 'pending';
+  const m = SESSION_KEY.exec(dedupeKey || '');
+  if (m) {
+    const r = await db.prepare(`SELECT s.status FROM draft_sessions ds JOIN seasons s ON s.id = ds.season_id WHERE ds.id = ?`).bind(Number(m[1])).first();
+    if (r?.status === 'rehearsal') status = 'skipped';
+  }
   await db.prepare(`INSERT INTO notification_logs (kind, dedupe_key, payload, status, send_after)
-    VALUES (?, ?, ?, 'pending', ?) ON CONFLICT(dedupe_key) DO NOTHING`)
-    .bind(kind, dedupeKey || null, JSON.stringify({ teamId: teamId || null, text }), new Date(sendAfter || Date.now()).toISOString())
+    VALUES (?, ?, ?, ?, ?) ON CONFLICT(dedupe_key) DO NOTHING`)
+    .bind(kind, dedupeKey || null, JSON.stringify({ teamId: teamId || null, text }), status, new Date(sendAfter || Date.now()).toISOString())
     .run();
 }
 
