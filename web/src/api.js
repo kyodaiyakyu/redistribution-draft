@@ -22,7 +22,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   if (!res.ok) throw new Error(data.error || `エラー (${res.status})`);
   return data;
 }
-export const POS_COLOR = { 捕手: '#8ed4f7', 内野手: '#fbf0b4', 外野手: '#d3ebd0', 投手: '#ff8a80' };
+export const POS_COLOR = { 捕手: '#8ed4f7', 内野手: '#fbf0b4', 外野手: '#d3ebd0', 投手: '#ff5a4d' };
 // 投手のうち中継ぎ・抑えはピンク系にする（先発・役割不明は赤系のまま）
 export const RELIEF_COLOR = '#f9c6e0';
 export const posColor = (p = '', role = '') => (p.includes('投手') && (role === '中継ぎ' || role === '抑え') ? RELIEF_COLOR : Object.entries(POS_COLOR).find(([k]) => p.includes(k))?.[1] || '#fff');
