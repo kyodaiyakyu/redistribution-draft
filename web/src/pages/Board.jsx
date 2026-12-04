@@ -1,10 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useDraft } from './useState.js';
-import { posColor, fmtTime } from '../api.js';
+import { api, posColor, fmtTime } from '../api.js';
+import { roleOf } from '../role.js';
 
 export default function Board() {
   const { state, picks, error } = useDraft();
   const [sid, setSid] = useState(null);
+  const [stats, setStats] = useState({});
+  const year = state?.season?.year;
+  useEffect(() => { if (!year) return; api(`/api/stats?year=${year}`).then((rows) => { const m = {}; rows.forEach((r) => { m[`${r.player_id}|${r.level}|${r.kind}`] = r.data; }); setStats(m); }).catch(() => {}); }, [year]);
   if (error) return <p className="err">{error}</p>;
   if (!state) return <p>読み込み中…</p>;
   if (!state.season) return <p>シーズンがまだ作成されていません。管理画面から作成してください。</p>;
@@ -35,7 +39,7 @@ export default function Board() {
                 {order.map((id) => {
                   const p = cell(r, id);
                   const now = cur.status === 'active' && cur.current_round === r && cur.current_team_id === id;
-                  return <td key={id} className={now ? 'now' : ''} style={p?.player_name ? { background: posColor(p.position) } : {}}>
+                  return <td key={id} className={now ? 'now' : ''} style={p?.player_name ? { background: posColor(p.position, p.position === '投手' ? roleOf(stats, p.player_id) : '') } : {}}>
                     {p ? (p.player_name ? `${p.player_name}` : 'パス') : now ? '指名中…' : ''}
                   </td>;
                 })}

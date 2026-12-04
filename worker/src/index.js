@@ -82,7 +82,7 @@ app.get('/api/state', async (c) => {
 });
 
 const PICK_COLS = `p.id, p.session_id, p.round, p.pos, p.season_team_id, p.season_player_id, p.method, p.salary_at_pick, p.created_at,
-  pl.name AS player_name, sp.position, sp.pitcher_role, sp.npb_team_code, sp.roster_class, sp.status AS player_status`;
+  pl.name AS player_name, sp.player_id, sp.position, sp.pitcher_role, sp.npb_team_code, sp.roster_class, sp.status AS player_status`;
 
 app.get('/api/picks', async (c) => {
   const db = c.env.DB;

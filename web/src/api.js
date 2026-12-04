@@ -13,7 +13,25 @@ const withSeason = (path) => (SEASON && /^\/api\/(state|players|picks)(\?|$)/.te
 export const getToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
 export const setToken = (t) => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {} };
 
+// 送信中の表示: 書き込み系の通信の間は body.busy を付け、ボタンの二重押しを防ぐ
+let pending = 0;
+const listeners = new Set();
+const setPending = (d) => {
+  pending += d;
+  try { document.body.classList.toggle('busy', pending > 0); } catch {}
+  listeners.forEach((f) => f());
+};
+export const subscribePending = (f) => { listeners.add(f); return () => listeners.delete(f); };
+export const getPending = () => pending;
+try { document.addEventListener('click', (e) => { if (pending > 0 && e.target.closest && e.target.closest('button')) { e.stopPropagation(); e.preventDefault(); } }, true); } catch {}
+
 export async function api(path, { method = 'GET', body } = {}) {
+  if (method === 'GET') return rawApi(path, { method, body });
+  setPending(1);
+  try { return await rawApi(path, { method, body }); } finally { setTimeout(() => setPending(-1), 120); }
+}
+
+async function rawApi(path, { method = 'GET', body } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   const t = getToken();
   if (t) headers.Authorization = `Bearer ${t}`;
