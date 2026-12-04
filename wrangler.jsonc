@@ -12,8 +12,7 @@
     {
       "binding": "DB",
       "database_name": "kbs-draft",
-      // 本番作成後に `wrangler d1 create kbs-draft` で表示されるIDに置き換える
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "de111909-b7ee-4985-b865-7ebc9f6469c6",
       "migrations_dir": "worker/migrations"
     }
   ],
