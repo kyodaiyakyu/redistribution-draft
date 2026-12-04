@@ -45,7 +45,7 @@ export default function Play() {
         {myTurn && <button style={{ marginLeft: 12 }} className="sub" onClick={() => run(() => api(`/api/sessions/${active.id}/finish`, { method: 'POST' }), '選択終了にしました')}>選択終了</button>}</div>
       <div className="row"><input placeholder="選手名検索" value={q} onChange={(e) => setQ(e.target.value)} /><span>{pool.length}名</span></div>
       <div className="scroll" style={{ maxHeight: 420 }}><table><thead><tr><th>選手</th><th>守備</th><th>年俸</th><th></th></tr></thead>
-        <tbody>{pool.slice(0, 200).map((p) => (<tr key={p.id} style={{ background: posColor(p.position) }}><td>{p.name}</td><td>{p.position}</td><td>{p.salary}</td>
+        <tbody>{pool.slice(0, 300).map((p) => (<tr key={p.id} style={{ background: posColor(p.position) }}><td>{p.name}</td><td>{p.position}</td><td>{p.salary}</td>
           <td className="row">
             {bidding && <button onClick={() => run(() => api(`/api/sessions/${active.id}/bid`, { method: 'POST', body: { season_player_id: p.id } }), `${p.name}に入札しました`)}>入札</button>}
             {myTurn && <button onClick={() => confirm(`${p.name} を指名しますか？`) && run(() => api(`/api/sessions/${active.id}/pick`, { method: 'POST', body: { season_player_id: p.id } }), `${p.name}を指名しました`)}>指名</button>}
