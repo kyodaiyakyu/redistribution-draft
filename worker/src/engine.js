@@ -45,10 +45,11 @@ export async function getTeamStats(db, seasonId, teamId) {
   const row = await db.prepare(`
     SELECT
       COALESCE(SUM(CASE WHEN ds.counts_shihaka_limit = 1 AND p.season_player_id IS NOT NULL THEN 1 ELSE 0 END), 0) AS shihakaCount,
+      COALESCE(SUM(CASE WHEN ds.roster_class = 'ikusei' AND p.season_player_id IS NOT NULL THEN 1 ELSE 0 END), 0) AS ikuseiCount,
       COALESCE(SUM(CASE WHEN ds.cap_applies = 1 THEN p.salary_at_pick ELSE 0 END), 0) AS salaryUsed
     FROM picks p JOIN draft_sessions ds ON ds.id = p.session_id
     WHERE p.season_id = ? AND p.season_team_id = ? AND p.voided = 0`).bind(seasonId, teamId).first();
-  return { shihakaCount: row.shihakaCount, salaryUsed: row.salaryUsed };
+  return { shihakaCount: row.shihakaCount, ikuseiCount: row.ikuseiCount, salaryUsed: row.salaryUsed };
 }
 
 function rulesOf(session, season, team) {
