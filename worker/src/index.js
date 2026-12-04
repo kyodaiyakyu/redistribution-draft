@@ -1,11 +1,13 @@
 import { Hono } from 'hono';
 import {
   AppError, iso, getSession, getSeason, getBaseOrder, getTeamStats, getSeasonPlayer,
-  advance, manualPick, proxyCandidate, proxyPick, finishTeam, handleTimeout, processTimeouts,
+  advance, manualPick, proxyCandidate, proxyPick, voidAndRedo, finishTeam, handleTimeout, processTimeouts,
   openBidRound, submitBid, closeBidRound, resolveContest, teamsNeedingBid, voidPick, pauseOf, setFinished,
 } from './engine.js';
 import { computeDeadline, normalizeName } from './logic.js';
 import { flushNotifications, queueNotification } from './notify.js';
+import { getVapid, endpointAllowed, fromB64u, sendPushToTeam, pushPending } from './push.js';
+import { lastHeartbeat, saveHeartbeat, getHealth, CRON_STALE_MS } from './ops.js';
 import { previewPlayerImport, commitPlayerImport, importStats } from './importer.js';
 
 const app = new Hono();
@@ -57,7 +59,8 @@ const requireAdmin = async (c, next) => {
   c.set('auth', a);
   await next();
 };
-const afterWrite = (c) => c.executionCtx?.waitUntil?.(flushNotifications(c.env));
+const flushAll = async (env) => { await flushNotifications(env); try { await pushPending(env); } catch (e) { console.error('push error', e); } };
+const afterWrite = (c) => c.executionCtx?.waitUntil?.(flushAll(c.env));
 
 // ===== 公開API =====
 app.get('/api/seasons', async (c) => {
@@ -77,8 +80,9 @@ app.get('/api/state', async (c) => {
   for (const s of sessions) s.order = await getBaseOrder(db, s.id);
   const stats = {};
   for (const t of teams) stats[t.id] = await getTeamStats(db, season.id, t.id);
+  const pv = await db.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(id), 0) AS m, COALESCE(SUM(season_player_id), 0) AS sp FROM picks WHERE season_id = ? AND voided = 0').bind(season.id).first();
   const { salary_cap, shihaka_limit, night_pause_enabled, night_pause_start, night_pause_end, reminder_before_min } = season;
-  return c.json({ season: { id: season.id, year: season.year, name: season.name, status: season.status, salary_cap, shihaka_limit, night_pause_enabled, night_pause_start, night_pause_end, reminder_before_min }, teams, sessions, stats, now: now() });
+  return c.json({ season: { id: season.id, year: season.year, name: season.name, status: season.status, salary_cap, shihaka_limit, night_pause_enabled, night_pause_start, night_pause_end, reminder_before_min }, teams, sessions, stats, pickVersion: `${pv.n}:${pv.m}:${pv.sp}`, now: now() });
 });
 
 const PICK_COLS = `p.id, p.session_id, p.round, p.pos, p.season_team_id, p.season_player_id, p.method, p.salary_at_pick, p.created_at,
@@ -255,6 +259,39 @@ app.post('/api/sessions/:id/proxy-nominate', requireTeam, async (c) => {
   await proxyPick(c.env.DB, Number(c.req.param('id')), Number(team_id), Number(season_player_id), a.season_team_id, now());
   afterWrite(c);
   return c.json({ ok: true });
+});
+
+// ===== Webプッシュ通知（チームの端末の登録） =====
+app.get('/api/push/key', async (c) => c.json({ publicKey: (await getVapid(c.env)).publicKey }));
+app.post('/api/push/subscribe', requireTeam, async (c) => {
+  const a = c.get('auth');
+  const b = await c.req.json();
+  const endpoint = String(b.endpoint || ''); const p256dh = String(b.keys?.p256dh || ''); const auth = String(b.keys?.auth || '');
+  if (!endpointAllowed(endpoint)) throw new AppError('この端末の通知先には対応していません');
+  let okKeys = false; try { okKeys = fromB64u(p256dh).length === 65 && fromB64u(auth).length === 16; } catch { okKeys = false; }
+  if (!okKeys) throw new AppError('通知の登録情報が正しくありません');
+  const db = c.env.DB;
+  await db.prepare(`INSERT INTO push_subscriptions (season_team_id, endpoint, p256dh, auth) VALUES (?, ?, ?, ?)
+    ON CONFLICT(endpoint) DO UPDATE SET season_team_id = excluded.season_team_id, p256dh = excluded.p256dh, auth = excluded.auth`).bind(a.season_team_id, endpoint, p256dh, auth).run();
+  // 1チームあたり最大5端末（古いものから削除）
+  await db.prepare(`DELETE FROM push_subscriptions WHERE season_team_id = ? AND id NOT IN (SELECT id FROM push_subscriptions WHERE season_team_id = ? ORDER BY id DESC LIMIT 5)`).bind(a.season_team_id, a.season_team_id).run();
+  return c.json({ ok: true });
+});
+app.post('/api/push/unsubscribe', requireTeam, async (c) => {
+  const a = c.get('auth');
+  const { endpoint } = await c.req.json();
+  await c.env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint = ? AND season_team_id = ?').bind(String(endpoint || ''), a.season_team_id).run();
+  return c.json({ ok: true });
+});
+app.get('/api/push/mine', requireTeam, async (c) => {
+  const a = c.get('auth');
+  const { results } = await c.env.DB.prepare('SELECT endpoint FROM push_subscriptions WHERE season_team_id = ?').bind(a.season_team_id).all();
+  return c.json({ endpoints: results.map((r) => r.endpoint) });
+});
+app.post('/api/push/test', requireTeam, async (c) => {
+  const a = c.get('auth');
+  const r = await sendPushToTeam(c.env, a.season_team_id, { title: 'KBS ドラフト', body: 'テスト通知です。この端末に届いています。', url: '/play', tag: 'test' });
+  return c.json(r);
 });
 
 app.post('/api/sessions/:id/finish', requireTeam, async (c) => {
@@ -599,6 +636,11 @@ admin.post('/sessions/:id/bids/resolve', async (c) => {
   return c.json({ ok: true });
 });
 
+admin.post('/picks/:id/redo', async (c) => {
+  const r = await voidAndRedo(c.env.DB, Number(c.req.param('id')), 'admin', now());
+  afterWrite(c);
+  return c.json({ ok: true, ...r });
+});
 admin.post('/picks/:id/void', async (c) => {
   await voidPick(c.env.DB, Number(c.req.param('id')), 'admin');
   return c.json({ ok: true });
@@ -709,6 +751,9 @@ admin.post('/test-notification', async (c) => {
   return c.json({ sent, configured: !!c.env.DISCORD_WEBHOOK_URL });
 });
 
+// 稼働状況（Cronの最終実行・未送信の通知）
+admin.get('/health', async (c) => c.json(await getHealth(c.env.DB, now())));
+
 // バックアップ（全データJSON）
 admin.get('/backup', async (c) => {
   const db = c.env.DB;
@@ -730,8 +775,23 @@ export default {
   fetch: app.fetch,
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
-      await processTimeouts(env.DB, Date.now());
-      await flushNotifications(env, Date.now());
+      const t = Date.now();
+      // 前回の実行から間が空いていたら（進行中のセッションがあるときだけ）Discordに知らせる
+      try {
+        const prev = await lastHeartbeat(env.DB);
+        if (prev && t - prev.at >= CRON_STALE_MS) {
+          const run = await env.DB.prepare(`SELECT COUNT(*) AS c FROM draft_sessions ds JOIN seasons s ON s.id = ds.season_id WHERE ds.status IN ('active','bidding') AND s.status != 'rehearsal'`).first();
+          if (run.c > 0) {
+            await queueNotification(env.DB, { kind: 'ops', dedupeKey: `cronlag:${t}`, sendAfter: t,
+              text: `⚠ 自動処理が約${Math.round((t - prev.at) / 60000)}分止まっていました。その間の時間切れ処理・通知が遅れた可能性があります（現在は復旧済み）` });
+          }
+        }
+      } catch (e) { console.error('heartbeat check error', e); }
+      let ok = true; let error = null;
+      try { await processTimeouts(env.DB, t); } catch (e) { ok = false; error = `timeouts: ${String(e && e.message || e).slice(0, 160)}`; console.error(e); }
+      try { await flushNotifications(env, t); } catch (e) { ok = false; error = `notify: ${String(e && e.message || e).slice(0, 160)}`; console.error(e); }
+      try { await pushPending(env, t); } catch (e) { console.error('push error', e); }
+      try { await saveHeartbeat(env.DB, t, ok, error); } catch (e) { console.error('heartbeat save error', e); }
     })());
   },
 };

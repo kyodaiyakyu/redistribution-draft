@@ -7,7 +7,7 @@ const POS = ['投手', '捕手', '内野手', '外野手'];
 const TEAMS = { g: '巨人', t: '阪神', yb: 'DeNA', c: '広島', d: '中日', s: 'ヤクルト', h: 'ソフトバンク', f: '日本ハム', e: '楽天', l: '西武', m: 'ロッテ', bs: 'オリックス', v: 'ハヤテ', a: 'オイシックス' };
 
 export default function Teams() {
-  const { state, picks, error } = useDraft(10000);
+  const { state, picks, error } = useDraft();
   const [players, setPlayers] = useState([]);
   const [stats, setStats] = useState({});
   const [sel, setSel] = useState(null);

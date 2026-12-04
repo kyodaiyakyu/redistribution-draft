@@ -1,13 +1,14 @@
 import { ROLES, roleOf } from '../role.js';
 import Lineup from './Lineup.jsx';
 import ProxyNominate from './ProxyNominate.jsx';
+import PushSettings from './PushSettings.jsx';
 import React, { useEffect, useState, useCallback } from 'react';
 import { api, setToken, getToken, posColor, fmtTime } from '../api.js';
 import { useDraft } from './useState.js';
 
 export default function Play() {
-  const { state, reload } = useDraft(5000);
   const [me, setMe] = useState(null);
+  const { state, reload } = useDraft(undefined, me?.team?.id);
   const [teamId, setTeamId] = useState(''); const [pin, setPin] = useState('');
   const [msg, setMsg] = useState(''); const [players, setPlayers] = useState([]);
   const [q, setQ] = useState(''); const [queue, setQueue] = useState([]);
@@ -16,7 +17,7 @@ export default function Play() {
   const loadMe = useCallback(() => api('/api/me').then(setMe).catch(() => setMe({ role: null })), []);
   useEffect(() => { loadMe(); }, [loadMe]);
   useEffect(() => { const y = state?.season?.year; if (!y) return; api(`/api/stats?year=${y}`).then((rows) => { const m = {}; rows.forEach((r) => { m[`${r.player_id}|${r.level}|${r.kind}`] = r.data; }); setStats(m); }).catch(() => {}); }, [state?.season?.year]);
-  useEffect(() => { api('/api/players').then(setPlayers).catch(() => {}); }, [state?.picks, state?.sessions]);
+  useEffect(() => { api('/api/players').then(setPlayers).catch(() => {}); }, [state?.pickVersion]);
   const active = state?.sessions.find((s) => ['active', 'bidding'].includes(s.status));
   const myId = me?.team?.id;
   useEffect(() => { if (active && myId) api(`/api/sessions/${active.id}/queue`).then(setQueue).catch(() => {}); }, [active?.id, myId]);
@@ -45,6 +46,7 @@ export default function Play() {
         <option value="queue_then_pass">時間切れ→候補順に自動指名</option><option value="pass">時間切れ→パス</option></select>
       <input placeholder="Discord ユーザーID(任意)" defaultValue={me.team.discord_user_id || ''}
         onBlur={(e) => run(async () => { await api('/api/me/settings', { method: 'PUT', body: { auto_mode: me.team.auto_mode, discord_user_id: e.target.value } }); await loadMe(); })} /></div>
+    <PushSettings />
     {msg && <p>{msg}</p>}
     {!active ? <p>進行中のセッションはありません。</p> : (<>
       <div className={`card${myTurn ? ' myturn' : ''}`}><b>{active.label}</b> {active.current_round}巡目 / 手番: {state.teams.find((t) => t.id === active.current_team_id)?.name || (bidding ? '1位入札受付中' : '-')}

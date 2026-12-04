@@ -403,6 +403,49 @@ async function maybeFinishBidRound(db, sessionId, roundId, nowMs) {
   }
 }
 
+/**
+ * 指名を取り消して、その手番をやり直す（管理者）。
+ * ・そのセッションで最も新しい指名（のあとに自動パスしかないとき）だけ対象
+ * ・1位入札の結果は対象外
+ */
+export async function voidAndRedo(db, pickId, actor, nowMs) {
+  const pick = await db.prepare('SELECT * FROM picks WHERE id = ? AND voided = 0').bind(pickId).first();
+  if (!pick) throw new AppError('指名が見つかりません（取消済みの可能性があります）', 404);
+  if (pick.method === 'bid') throw new AppError('1位入札の結果は「取消」のみできます。入札からやり直してください');
+  const session = await getSession(db, pick.session_id);
+  if (!['active', 'paused', 'completed'].includes(session.status)) throw new AppError('このセッションの状態では、手番をやり直せません');
+  const season = await getSeason(db, session.season_id);
+  const { results: later } = await db.prepare('SELECT * FROM picks WHERE session_id = ? AND voided = 0 AND id > ? ORDER BY id').bind(session.id, pick.id).all();
+  if (later.some((x) => x.method !== 'pass_limit')) throw new AppError('これより新しい指名があるため、手番をやり直せません。新しい指名から順に取り消してください');
+  const info = await db.prepare(`SELECT pl.name AS player_name, st.name AS team_name FROM picks p
+    LEFT JOIN season_players sp ON sp.id = p.season_player_id LEFT JOIN players pl ON pl.id = sp.player_id
+    JOIN season_teams st ON st.id = p.season_team_id WHERE p.id = ?`).bind(pick.id).first();
+  const stmts = [];
+  for (const x of [pick, ...later]) {
+    stmts.push(db.prepare('UPDATE picks SET voided = 1 WHERE id = ?').bind(x.id));
+    // やり直した手番の通知が「送信済みの重複」として握りつぶされないよう、この手番の指名・自動・リマインド通知の記録を消す
+    stmts.push(db.prepare('DELETE FROM notification_logs WHERE dedupe_key IN (?, ?, ?)').bind(`pick:${session.id}:${x.round}:${x.season_team_id}`, `auto:${session.id}:${x.round}:${x.season_team_id}`, `remind:${session.id}:${x.round}:${x.season_team_id}`));
+    if (x.method === 'pass_limit') {
+      stmts.push(db.prepare(`UPDATE team_session_states SET finished = 0, finished_reason = NULL WHERE session_id = ? AND season_team_id = ? AND finished_reason = 'limit70'`).bind(session.id, x.season_team_id));
+    }
+  }
+  stmts.push(db.prepare('INSERT INTO audit_logs (actor, action, detail) VALUES (?, ?, ?)').bind(actor, 'void_redo', JSON.stringify({ pick, later: later.map((x) => x.id) })));
+  await db.batch(stmts);
+  const wasPaused = session.status === 'paused';
+  await startTurn(db, session, season, { round: pick.round, pos: pick.pos, teamId: pick.season_team_id }, nowMs);
+  if (wasPaused) {
+    const cur = await getSession(db, session.id);
+    const remaining = cur.deadline_at ? Math.max(0, Date.parse(cur.deadline_at) - nowMs) : null;
+    await db.prepare(`UPDATE draft_sessions SET status = 'paused', paused_remaining_ms = ?, deadline_at = NULL WHERE id = ?`).bind(remaining, session.id).run();
+  }
+  const cur2 = await getSession(db, session.id);
+  await queueNotification(db, {
+    kind: 'turn', dedupeKey: `redo:${session.id}:${pick.id}`, sendAfter: nowMs, teamId: pick.season_team_id,
+    text: `【${session.label}】${pick.round}巡目 ${info.team_name}：${info.player_name ? `${info.player_name} の指名` : 'パス'}を取り消しました。手番をやり直します${cur2.deadline_at ? `（締切 ${fmtJst(Date.parse(cur2.deadline_at))}）` : '（一時停止中）'}`,
+  });
+  return { round: pick.round, teamId: pick.season_team_id };
+}
+
 /** 管理者による指名取消（取消済みにする。進行位置は変えない） */
 export async function voidPick(db, pickId, actor) {
   const pick = await db.prepare('SELECT * FROM picks WHERE id = ?').bind(pickId).first();

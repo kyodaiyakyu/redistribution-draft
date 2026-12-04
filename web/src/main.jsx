@@ -8,8 +8,12 @@ import Admin from './pages/Admin.jsx';
 import Teams from './pages/Teams.jsx';
 import Lineup from './pages/Lineup.jsx';
 import Export from './pages/Export.jsx';
+import Live from './pages/Live.jsx';
 import { rehearsalSeason, exitRehearsal, subscribePending, getPending } from './api.js';
 import './style.css';
+
+// 通知を受け取るための Service Worker（キャッシュはしない）
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 
 // iOS Safari で :active（押している間の色）を効かせる
 document.addEventListener('touchstart', () => {}, { passive: true });
@@ -25,6 +29,7 @@ createRoot(document.getElementById('root')).render(
     <header className="nav">
       <b><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff"/><path d="M5.2 4.6c3.2 2.6 3.2 12.2 0 14.8M18.8 4.6c-3.2 2.6-3.2 12.2 0 14.8" fill="none" stroke="#c2272d" strokeWidth="1.6" strokeLinecap="round" strokeDasharray="1.6 2.2"/></svg>KBS再分配ドラフト</b>
       <NavLink to="/">指名表</NavLink>
+      <NavLink to="/live">ライブ</NavLink>
       <NavLink to="/players">選手一覧</NavLink>
       <NavLink to="/teams">チーム構成</NavLink>
       <NavLink to="/lineup">スタメン</NavLink>
@@ -36,6 +41,7 @@ createRoot(document.getElementById('root')).render(
     <main>
       <Routes>
         <Route path="/" element={<Board />} />
+        <Route path="/live" element={<Live />} />
         <Route path="/players" element={<Players />} />
         <Route path="/teams" element={<Teams />} />
         <Route path="/lineup" element={<Lineup />} />

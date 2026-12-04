@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, posColor, npbStyle, fmtTime } from '../api.js';
+import { usePolling } from '../poll.js';
 
 const TEAMS = { g: '巨人', t: '阪神', yb: 'DeNA', c: '広島', d: '中日', s: 'ヤクルト', h: 'ソフトバンク', f: '日本ハム', e: '楽天', l: '西武', m: 'ロッテ', bs: 'オリックス', v: 'ハヤテ', a: 'オイシックス' };
 const NOTE = {
@@ -22,12 +23,8 @@ export default function ProxyNominate({ active, myId, teams, onDone }) {
     if (!sid || !target) { setInfo(null); return Promise.resolve(); }
     return api(`/api/sessions/${sid}/proxy/${target}`).then(setInfo).catch((e) => setInfo({ error: e.message }));
   }, [sid, target]);
-  useEffect(() => {
-    if (!open) return undefined;
-    load();
-    const t = setInterval(load, 5000);
-    return () => clearInterval(t);
-  }, [open, load, active?.current_team_id, active?.current_round]);
+  useEffect(() => { if (open) load(); }, [open, load, active?.current_team_id, active?.current_round]);
+  usePolling(() => (open ? load() : null), 5000, [open, load]);
 
   const others = teams.filter((t) => t.id !== myId);
   const tName = teams.find((t) => t.id === Number(target))?.name;

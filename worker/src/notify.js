@@ -1,7 +1,7 @@
 // 通知（Discord Webhook）。キューに積み、送信可能時刻を過ぎたものを送る
 
 // dedupeKey は `種別:セッションID:...` の形。リハーサル用シーズンのセッションなら送信せず skipped にする
-const SESSION_KEY = /^(?:start|pause|resume|turn|done|pick|fin|auto|remind|bidopen|bidclose|lottery):(\d+)/;
+const SESSION_KEY = /^(?:start|pause|resume|turn|redo|done|pick|fin|auto|remind|bidopen|bidclose|lottery):(\d+)/;
 
 export async function queueNotification(db, { kind, dedupeKey, sendAfter, teamId, text }) {
   let status = 'pending';

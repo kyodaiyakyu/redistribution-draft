@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, setToken, getToken, fmtTime } from '../api.js';
 import { useDraft } from './useState.js';
+import { usePolling } from '../poll.js';
 
 function parseCsv(text) {
   const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter(Boolean);
@@ -12,7 +13,8 @@ function parseCsv(text) {
 function Lottery({ sid, teams, run, A }) {
   const [info, setInfo] = useState(null);
   const load = () => api(`/api/sessions/${sid}/bids`).then(setInfo).catch(() => {});
-  useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [sid]);
+  useEffect(() => { load(); }, [sid]);
+  usePolling(load, 8000, [sid]);
   const closed = info?.rounds?.filter((r) => r.status === 'closed').pop();
   const pend = (closed?.bids || []).filter((b) => b.result === 'pending');
   const groups = {};
@@ -163,11 +165,15 @@ function PicksPanel({ state, picks, players, run, A }) {
   const label = Object.fromEntries(state.sessions.map((x) => [x.id, x]));
   const tn = (id) => state.teams.find((t) => t.id === id)?.name || id;
   const list = [...picks].sort((a, b) => b.id - a.id).slice(0, n);
+  // 手番をやり直せるのは、セッションごとに最も新しい指名（そのあとが自動パスだけの場合を含む）
+  const redoable = new Set();
+  state.sessions.forEach((x) => { const ps = picks.filter((p) => p.session_id === x.id); const last = [...ps].sort((a, b) => b.id - a.id).find((p) => p.method !== 'pass_limit'); if (last && last.method !== 'bid') redoable.add(last.id); });
   return (<div className="card"><h3>指名の修正（取消・差替）</h3>
-    <p style={{ fontSize: 13 }}>誤指名は「取消」で白紙に戻せます（その選手は再び指名可能になります）。「差替」は同じチームの指名を別の選手に置き換えます。取り消した枠の手番は戻りません。</p>
+    <p style={{ fontSize: 13 }}>誤指名は「取消」で白紙に戻せます（その選手は再び指名可能になります）。「差替」は同じチームの指名を別の選手に置き換えます。「取消」だけだと、その枠の手番は戻りません。直近の指名には「取消して手番をやり直す」が出ます（そのチームの手番に戻り、持ち時間は最初から数え直します）。</p>
     <div className="scroll" style={{ maxHeight: '60vh' }}><table><thead><tr><th>#</th><th>セッション</th><th>巡</th><th>チーム</th><th>選手</th><th>方法</th><th></th></tr></thead><tbody>
       {list.map((p) => (<tr key={p.id}><td>{p.id}</td><td>{label[p.session_id]?.label}</td><td>{p.round}</td><td>{tn(p.season_team_id)}</td><td>{p.player_name || 'パス'}</td><td>{p.method}</td>
-        <td className="row">{p.season_player_id && <>
+        <td className="row">{redoable.has(p.id) && <button onClick={() => confirm(`${tn(p.season_team_id)}の ${p.player_name || 'パス'} を取り消して、${p.round}巡目の手番をやり直します。よろしいですか？`) && run(() => A(`/picks/${p.id}/redo`, {}), '取り消して、手番をやり直しにしました')}>取消して手番をやり直す</button>}
+          {p.season_player_id && <>
           <button className="sub" onClick={() => confirm(`${tn(p.season_team_id)}の ${p.player_name} の指名を取り消します。よろしいですか？`) && run(() => A(`/picks/${p.id}/void`, {}), '取り消しました')}>取消</button>
           <button className="sub" onClick={() => setRep(rep === p.id ? null : p.id)}>差替</button></>}</td></tr>))}</tbody></table></div>
     {picks.length > n && <button className="sub" onClick={() => setN(n + 30)}>さらに表示</button>}
@@ -177,8 +183,25 @@ function PicksPanel({ state, picks, players, run, A }) {
   </div>);
 }
 
+// 自動処理(Cron)の稼働状況。止まっていると時間切れ処理も通知も動かないので、赤く目立たせる
+function HealthBar() {
+  const [h, setH] = useState(null);
+  const load = () => api('/api/admin/health').then(setH).catch(() => setH({ error: true }));
+  useEffect(() => { load(); }, []);
+  usePolling(load, 30000, []);
+  if (!h) return null;
+  if (h.error) return <p className="err">稼働状況を取得できませんでした</p>;
+  const ago = h.cron_age_sec == null ? '記録なし' : h.cron_age_sec < 90 ? `${h.cron_age_sec}秒前` : `${Math.round(h.cron_age_sec / 60)}分前`;
+  const bad = h.stale || h.cron_ok === false;
+  return (<div className="card" style={{ borderLeft: `6px solid ${bad ? '#b3261e' : '#1a7a3d'}`, padding: '8px 12px' }}>
+    <b style={{ color: bad ? '#b3261e' : '#1a7a3d' }}>{bad ? '⚠ 自動処理(Cron)が止まっている可能性があります' : '自動処理(Cron)は正常です'}</b>
+    <span style={{ marginLeft: 12, fontSize: 13 }}>最終実行: {ago}{h.cron_ok === false && h.cron_error ? `（エラー: ${h.cron_error}）` : ''}　未送信の通知: {h.pending_notifications}件{h.failed_notifications ? `　送信失敗: ${h.failed_notifications}件` : ''}</span>
+    {bad && <p style={{ margin: '6px 0 0', fontSize: 13 }}>時間切れの自動指名・パスとDiscord通知は、この自動処理で動いています。進行中なら、管理者が手動で進行してください。{h.running_sessions ? '（進行中のセッションがあります）' : ''}</p>}
+  </div>);
+}
+
 export default function Admin() {
-  const { state, picks, reload } = useDraft(5000);
+  const { state, picks, reload } = useDraft((s) => (s?.sessions?.some((x) => x.status === 'active' || x.status === 'bidding') ? 5000 : 30000));
   const [me, setMe] = useState(null); const [pin, setPin] = useState(''); const [msg, setMsg] = useState('');
   const [csvRows, setCsvRows] = useState(null); const [preview, setPreview] = useState(null);
   const [logs, setLogs] = useState([]);
@@ -201,6 +224,7 @@ export default function Admin() {
     <div className="row" style={{ marginBottom: 8 }}>{TABS.map(([k, l]) => (<button key={k} className={cur === k ? '' : 'sub'} onClick={() => { setTab(k); setMsg(''); }}>{l}{k === 'run' && anyRunning ? ' ●' : ''}</button>))}
       {season && <span style={{ marginLeft: 8 }}>{season.name}</span>}</div>
     {msg && <p style={{ background: '#fffbe0', padding: 6 }}>{msg}</p>}
+    <HealthBar />
     {!season && <div className="card"><button onClick={() => run(() => A('/seasons', { year: 2026 }), '2026年度を作成しました')}>2026年度を作成</button></div>}
     {season && (<>
       {cur === 'prep' && (<>

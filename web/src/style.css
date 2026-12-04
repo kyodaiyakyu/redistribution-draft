@@ -89,3 +89,22 @@ tbody tr:active:not([style]) td{background-image:linear-gradient(#e3ece4,#e3ece4
 @keyframes spin{to{transform:rotate(360deg)}}
 body.busy button{cursor:progress;transition:opacity .1s .25s;opacity:.6}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+
+/* ライブ表示（大画面向け） */
+.live{background:var(--wall);color:#fff;border-radius:14px;padding:18px 22px 24px;display:flex;flex-direction:column;gap:18px;min-height:70vh}
+.live:fullscreen{border-radius:0;padding:28px 36px;overflow:auto}
+.live-top{display:flex;gap:16px;align-items:center;flex-wrap:wrap;color:#bfd3c7;font-size:15px}
+.live-top b{color:#fff;font-size:18px}
+.live-top button{margin-left:auto}
+.live-main{border-left:12px solid var(--wall-2);background:rgba(255,255,255,.08);border-radius:10px;padding:14px 22px}
+.live-sub{color:#bfd3c7;font-size:clamp(14px,2vw,22px)}
+.live-team{font-size:clamp(34px,8vw,92px);font-weight:800;line-height:1.15;color:#fff;text-shadow:0 1px 0 rgba(0,0,0,.25)}
+.live-clock{font-size:clamp(40px,10vw,120px);font-weight:800;font-variant-numeric:tabular-nums;color:var(--lamp);line-height:1.1}
+.live-clock.urgent{color:#ff8a80}
+.live-next{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:clamp(14px,1.8vw,22px)}
+.live-chip{display:inline-block;padding:2px 12px;border-radius:999px;color:#fff;font-weight:700;border:1px solid rgba(255,255,255,.35)}
+.live-feed{display:flex;flex-direction:column;gap:8px;font-size:clamp(15px,2vw,24px)}
+.live-pick{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.live-round{color:#bfd3c7;min-width:3em}
+.live-name{color:#1a221d;padding:1px 12px;border-radius:6px;font-weight:700}
+.live-from{padding:0 10px;border-radius:6px}

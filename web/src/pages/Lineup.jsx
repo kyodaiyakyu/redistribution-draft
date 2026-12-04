@@ -16,7 +16,7 @@ const TEAMS = { g: '巨人', t: '阪神', yb: 'DeNA', c: '広島', d: '中日', 
 // mode='view': 全チームの確認と画像出力のみ（スタメンタブ） / mode='edit': ログイン中の自チームの編集（チーム操作ページ）
 export default function Lineup({ mode = 'view' }) {
   const editMode = mode === 'edit';
-  const { state, picks } = useDraft(15000);
+  const { state, picks } = useDraft(editMode ? 60000 : undefined);
   const [players, setPlayers] = useState([]);
   const [rows, setRows] = useState([]);
   const [stats, setStats] = useState({}); // 役割判定・色分け用（昨年度）
