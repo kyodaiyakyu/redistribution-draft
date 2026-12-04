@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { api, posColor } from '../api.js';
+import { ROLES, roleOf } from '../role.js';
 
 const TEAMS = { g: '巨人', t: '阪神', yb: 'DeNA', c: '広島', d: '中日', s: 'ヤクルト', h: 'ソフトバンク', f: '日本ハム', e: '楽天', l: '西武', m: 'ロッテ', bs: 'オリックス', v: 'ハヤテ', a: 'オイシックス' };
 const STATUS = { active: '現役', mlb: 'MLB', retired: '引退', other: 'その他' };
@@ -18,6 +19,7 @@ export default function Players() {
   const [pool, setPool] = useState('');
   const [tab, setTab] = useState('pitcher'); // pitcher / batter
   const [level, setLevel] = useState('first');
+  const [role, setRole] = useState('');
   const [sort, setSort] = useState({ key: 'salary', dir: -1 });
 
   useEffect(() => {
@@ -44,11 +46,12 @@ export default function Players() {
     const isP = (p) => p.position === '投手';
     const nq = q.replace(/\s/g, '');
     let r = list.filter((p) => (tab === 'pitcher' ? isP(p) : !isP(p)) && (!only || !p.drafted_by) && (!nq || p.name.replace(/\s/g, '').includes(nq))
-      && (!team || p.npb_team_code === team) && (!cls || p.roster_class === cls) && (!pool || p.pool === pool));
-    const get = (p) => (sort.key === 'salary' ? p.salary : sort.key === 'name' ? p.name : sortVal(stats[`${p.id}|${level}|${kind}`]?.[sort.key]));
+      && (!team || p.npb_team_code === team) && (!cls || p.roster_class === cls) && (!pool || p.pool === pool)
+      && (tab !== 'pitcher' || !role || roleOf(stats, p.id) === role));
+    const get = (p) => (sort.key === 'salary' ? p.salary : sort.key === 'name' ? p.name : sort.key === 'role' ? ROLES.indexOf(roleOf(stats, p.id)) : sortVal(stats[`${p.id}|${level}|${kind}`]?.[sort.key]));
     r = [...r].sort((a, b) => { const x = get(a), y = get(b); return (x > y ? 1 : x < y ? -1 : 0) * sort.dir; });
     return r;
-  }, [list, tab, only, q, team, cls, pool, sort, stats, level, kind]);
+  }, [list, tab, only, q, team, cls, pool, sort, stats, level, kind, role]);
 
   if (!list) return <p>読み込み中…</p>;
   const th = (key, label) => (<th key={key} style={{ cursor: 'pointer' }} onClick={() => setSort((s) => ({ key, dir: s.key === key ? -s.dir : -1 }))}>{label}{sort.key === key ? (sort.dir < 0 ? ' ▼' : ' ▲') : ''}</th>);
@@ -63,16 +66,17 @@ export default function Players() {
       <select value={team} onChange={(e) => setTeam(e.target.value)}><option value="">全球団</option>{Object.entries(TEAMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
       <select value={cls} onChange={(e) => setCls(e.target.value)}><option value="">支配下+育成</option><option value="shihaka">支配下</option><option value="ikusei">育成</option></select>
       <select value={pool} onChange={(e) => setPool(e.target.value)}><option value="">再分配+新加入</option><option value="redistribution">再分配</option><option value="newcomer">新加入</option></select>
+      {tab === 'pitcher' && <select value={role} onChange={(e) => setRole(e.target.value)}><option value="">先発+中継ぎ+抑え</option>{ROLES.map((r) => <option key={r}>{r}</option>)}</select>}
       <label><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> 未指名のみ</label>
       <b>{rows.length}名</b>
     </div>
     {!hasStats && <p className="err">成績データが未取込です（管理画面の「成績データ取込」）。</p>}
     <div className="scroll" style={{ maxHeight: '75vh' }}><table><thead><tr>
-      {th('name', '選手')}<th>元球団</th><th>区分</th><th>守備</th>{th('salary', '年俸(万)')}<th>状態</th><th>指名</th>
+      {th('name', '選手')}<th>元球団</th><th>区分</th><th>守備</th>{tab === 'pitcher' && th('role', '役割(推定)')}{th('salary', '年俸(万)')}<th>状態</th><th>指名</th>
       {cols.map((c) => th(c, c))}</tr></thead>
       <tbody>{rows.map((p) => { const s = stats[`${p.id}|${level}|${kind}`]; return (<tr key={p.id} style={{ background: posColor(p.position) }}>
         <td>{p.name}</td><td>{TEAMS[p.npb_team_code] || p.npb_team_code || ''}</td><td>{p.pool === 'newcomer' ? '新加入' : '再分配'}/{p.roster_class === 'ikusei' ? '育成' : '支配下'}</td>
-        <td>{p.position}</td><td>{p.salary}</td><td>{STATUS[p.status] || p.status}</td><td>{p.drafted_by ? '済' : ''}</td>
+        <td>{p.position}</td>{tab === 'pitcher' && <td>{roleOf(stats, p.id)}</td>}<td>{p.salary}</td><td>{STATUS[p.status] || p.status}</td><td>{p.drafted_by ? '済' : ''}</td>
         {cols.map((c) => <td key={c} style={{ textAlign: 'right' }}>{s?.[c] ?? ''}</td>)}</tr>); })}</tbody></table></div>
   </>);
 }
