@@ -8,6 +8,7 @@ export default function Play() {
   const [teamId, setTeamId] = useState(''); const [pin, setPin] = useState('');
   const [msg, setMsg] = useState(''); const [players, setPlayers] = useState([]);
   const [q, setQ] = useState(''); const [queue, setQueue] = useState([]);
+  const [posF, setPosF] = useState(''); const [limit, setLimit] = useState(300);
   const loadMe = useCallback(() => api('/api/me').then(setMe).catch(() => setMe({ role: null })), []);
   useEffect(() => { loadMe(); }, [loadMe]);
   useEffect(() => { api('/api/players').then(setPlayers).catch(() => {}); }, [state?.picks, state?.sessions]);
@@ -27,7 +28,8 @@ export default function Play() {
 
   const myTurn = active && active.current_team_id === myId;
   const bidding = active?.status === 'bidding';
-  const pool = players.filter((p) => active && !p.drafted_by && p.pool === active.pool && p.roster_class === active.roster_class && (!q || p.name.includes(q)));
+  const pool = players.filter((p) => active && !p.drafted_by && p.pool === active.pool && p.roster_class === active.roster_class && (!q || p.name.includes(q)) && (!posF || p.position === posF)).sort((a, b) => (Number(b.salary) || 0) - (Number(a.salary) || 0));
+  const shown = pool.slice(0, limit);
   const byId = Object.fromEntries(players.map((p) => [p.id, p]));
   const saveQueue = (ids) => { setQueue(ids); return api(`/api/sessions/${active.id}/queue`, { method: 'PUT', body: ids }); };
   return (<>
@@ -43,9 +45,10 @@ export default function Play() {
       <div className="card"><b>{active.label}</b> {active.current_round}巡目 / 手番: {state.teams.find((t) => t.id === active.current_team_id)?.name || (bidding ? '1位入札受付中' : '-')}
         {' '}/ 締切: {fmtTime(active.deadline_at)} {myTurn && <b className="ok"> ← あなたの番です</b>}
         {myTurn && <button style={{ marginLeft: 12 }} className="sub" onClick={() => run(() => api(`/api/sessions/${active.id}/finish`, { method: 'POST' }), '選択終了にしました')}>選択終了</button>}</div>
-      <div className="row"><input placeholder="選手名検索" value={q} onChange={(e) => setQ(e.target.value)} /><span>{pool.length}名</span></div>
+      <div className="row"><input placeholder="選手名検索" value={q} onChange={(e) => setQ(e.target.value)} /><select value={posF} onChange={(e) => setPosF(e.target.value)}><option value="">全ポジション</option>{[...new Set(players.map((p) => p.position).filter(Boolean))].map((x) => <option key={x}>{x}</option>)}</select>
+        <span>{pool.length}名中 {shown.length}名を年俸順に表示</span>{pool.length > limit && <button className="sub" onClick={() => setLimit(limit + 300)}>さらに表示</button>}</div>
       <div className="scroll" style={{ maxHeight: 420 }}><table><thead><tr><th>選手</th><th>守備</th><th>年俸</th><th></th></tr></thead>
-        <tbody>{pool.slice(0, 300).map((p) => (<tr key={p.id} style={{ background: posColor(p.position) }}><td>{p.name}</td><td>{p.position}</td><td>{p.salary}</td>
+        <tbody>{shown.map((p) => (<tr key={p.id} style={{ background: posColor(p.position) }}><td>{p.name}</td><td>{p.position}</td><td>{p.salary}</td>
           <td className="row">
             {bidding && <button onClick={() => run(() => api(`/api/sessions/${active.id}/bid`, { method: 'POST', body: { season_player_id: p.id } }), `${p.name}に入札しました`)}>入札</button>}
             {myTurn && <button onClick={() => confirm(`${p.name} を指名しますか？`) && run(() => api(`/api/sessions/${active.id}/pick`, { method: 'POST', body: { season_player_id: p.id } }), `${p.name}を指名しました`)}>指名</button>}
