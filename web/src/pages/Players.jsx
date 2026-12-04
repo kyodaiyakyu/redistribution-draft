@@ -8,6 +8,8 @@ const BAT = ['試合', '打席', '打数', '安打', '本塁打', '打点', '盗
 const PIT = ['登板', '勝利', '敗北', 'セーブ', 'ホールド', '投球回', '三振', '四球', '自責点', '防御率'];
 const sortVal = (v) => { if (v == null || v === '' || v === '-') return -Infinity; const n = parseFloat(String(v).replace(/,/g, '')); return Number.isNaN(n) ? -Infinity : n; };
 
+const pc = (p) => ({ background: posColor(p.position) });
+
 export default function Players() {
   const [list, setList] = useState(null);
   const [stats, setStats] = useState({});
@@ -74,9 +76,9 @@ export default function Players() {
     <div className="scroll" style={{ maxHeight: '75vh' }}><table><thead><tr>
       {th('name', '選手')}<th>元球団</th><th>区分</th><th>守備</th>{tab === 'pitcher' && th('role', '役割(推定)')}{th('salary', '年俸(万)')}<th>状態</th><th>指名</th>
       {cols.map((c) => th(c, c))}</tr></thead>
-      <tbody>{rows.map((p) => { const s = stats[`${p.id}|${level}|${kind}`]; return (<tr key={p.id} style={{ background: posColor(p.position) }}>
-        <td>{p.name}</td><td>{TEAMS[p.npb_team_code] || p.npb_team_code || ''}</td><td>{p.pool === 'newcomer' ? '新加入' : '再分配'}/{p.roster_class === 'ikusei' ? '育成' : '支配下'}</td>
-        <td>{p.position}</td>{tab === 'pitcher' && <td>{roleOf(stats, p.id)}</td>}<td>{p.salary}</td><td>{STATUS[p.status] || p.status}</td><td>{p.drafted_by ? '済' : ''}</td>
+      <tbody>{rows.map((p) => { const s = stats[`${p.id}|${level}|${kind}`]; return (<tr key={p.id}>
+        <td style={pc(p)}>{p.name}</td><td style={pc(p)}>{TEAMS[p.npb_team_code] || p.npb_team_code || ''}</td><td style={pc(p)}>{p.pool === 'newcomer' ? '新加入' : '再分配'}/{p.roster_class === 'ikusei' ? '育成' : '支配下'}</td>
+        <td style={pc(p)}>{p.position}</td>{tab === 'pitcher' && <td>{roleOf(stats, p.id)}</td>}<td>{p.salary}</td><td>{STATUS[p.status] || p.status}</td><td>{p.drafted_by ? '済' : ''}</td>
         {cols.map((c) => <td key={c} style={{ textAlign: 'right' }}>{s?.[c] ?? ''}</td>)}</tr>); })}</tbody></table></div>
   </>);
 }

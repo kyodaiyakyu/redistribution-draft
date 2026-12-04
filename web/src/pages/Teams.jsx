@@ -69,8 +69,8 @@ export default function Teams() {
       <p>支配下 {s.shihaka}/{season.shihaka_limit}（残り{season.shihaka_limit - s.shihaka}）／育成 {s.ikusei}／①年俸 {s.used.toLocaleString()} / {season.salary_cap.toLocaleString()} 万円（残り {(season.salary_cap - s.used).toLocaleString()}）</p>
       <div className="scroll" style={{ maxHeight: '60vh' }}><table>
         <thead><tr><th>区分</th><th>守備</th><th>役割(推定)</th><th>選手</th><th>元球団</th><th>由来</th><th>年俸(万)</th><th>指名</th></tr></thead>
-        <tbody>{list.map((p) => (<tr key={p.id} style={{ background: posColor(p.position) }}>
-          <td>{p.roster_class === 'ikusei' ? '育成' : '支配下'}</td><td>{p.position}</td><td>{p.role}</td><td>{p.name}</td>
+        <tbody>{list.map((p) => (<tr key={p.id}>
+          <td style={{ background: posColor(p.position) }}>{p.roster_class === 'ikusei' ? '育成' : '支配下'}</td><td style={{ background: posColor(p.position) }}>{p.position}</td><td>{p.role}</td><td>{p.name}</td>
           <td>{TEAMS[p.npb_team_code] || p.npb_team_code || ''}</td><td>{p.pool === 'newcomer' ? '新加入' : '再分配'}</td>
           <td style={{ textAlign: 'right' }}>{p.salary}</td><td>{p.pick ? `${label[p.pick.session_id] || ''} ${p.pick.round}巡` : ''}</td></tr>))}
           {!list.length && <tr><td colSpan={8}>まだ指名がありません</td></tr>}</tbody></table></div></div>)}
