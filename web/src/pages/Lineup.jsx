@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, posColor } from '../api.js';
 import { useDraft } from './useState.js';
 import { roleOf } from '../role.js';
+import { drawLineup, canvasToBlob } from '../lineupImage.js';
 
 const BATS = Array.from({ length: 9 }, (_, i) => `B${i + 1}`);
 const SPS = Array.from({ length: 6 }, (_, i) => `SP${i + 1}`);
@@ -21,6 +22,7 @@ export default function Lineup() {
   const [draft, setDraft] = useState({}); // slot -> {id, pos}
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState('');
+  const [img, setImg] = useState(null); // {url, blob, name}
   const year = state?.season?.year;
 
   const loadMe = useCallback(() => api('/api/me').then(setMe).catch(() => setMe({ role: null })), []);
@@ -74,6 +76,25 @@ export default function Lineup() {
   const table = (title, slots, list, withPos, labelOf) => (<div className="card"><h3>{title}</h3><table>
     <thead><tr><th></th>{withPos && <th>守備</th>}<th>選手</th><th>元球団</th><th>年俸(万)</th></tr></thead>
     <tbody>{slots.map((s) => (<tr key={s}><td>{labelOf(s)}</td>{picker(s, list, withPos)}</tr>))}</tbody></table></div>);
+  const makeImage = async () => {
+    const nm = (id) => byId[id]?.name || '';
+    const tm = (id) => TEAMS[byId[id]?.npb_team_code] || '';
+    const slot = (s) => draft[s]?.id;
+    const canvas = document.createElement('canvas');
+    drawLineup(canvas, {
+      title: state.season.name, teamName: team?.name, owner: team?.owner_name, color: team?.color,
+      bats: BATS.map((s, i) => ({ no: i + 1, pos: draft[s]?.pos || '', name: nm(slot(s)), team: tm(slot(s)) })),
+      sps: SPS.map((s, i) => ({ label: `先発${i + 1}`, name: nm(slot(s)), team: tm(slot(s)) })),
+      rps: RPS.map((s, i) => ({ label: `中継ぎ${i + 1}`, name: nm(slot(s)), team: tm(slot(s)) })),
+      cl: { name: nm(slot('CL')), team: tm(slot('CL')) },
+      footer: `KBS再分配ドラフト ${state.season.year}　${new Date().toLocaleDateString('ja-JP')}`,
+    });
+    const blob = await canvasToBlob(canvas);
+    if (img?.url) URL.revokeObjectURL(img.url);
+    setImg({ url: URL.createObjectURL(blob), blob, name: `${team?.name || 'team'}_スタメン.png` });
+  };
+  const canShare = img && typeof navigator !== 'undefined' && navigator.canShare && navigator.canShare({ files: [new File([img.blob], img.name, { type: 'image/png' })] });
+  const share = async () => { try { await navigator.share({ files: [new File([img.blob], img.name, { type: 'image/png' })], title: `${team?.name} スタメン` }); } catch { /* キャンセル */ } };
   const totalSal = [...used].reduce((a, id) => a + (Number(byId[id]?.salary) || 0), 0);
   const unfilled = BATS.filter((s) => !draft[s]?.id || !draft[s]?.pos).length;
 
@@ -82,7 +103,10 @@ export default function Lineup() {
       <select value={teamId ?? ''} onChange={(e) => { if (dirty && !confirm('保存していない変更があります。破棄しますか？')) return; setSel(Number(e.target.value)); setMsg(''); }}>
         {state.teams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.id === myId ? '（あなた）' : ''}</option>)}</select>
       {editable && <><button disabled={!dirty} onClick={save}>保存</button>{dirty && <span className="err">未保存の変更があります</span>}</>}
+      <button className="sub" disabled={dirty || !used.size} title={dirty ? '先に保存してください' : ''} onClick={makeImage}>画像にする</button>
       {msg && <span>{msg}</span>}</div>
+    {img && (<div className="card"><div className="row"><a href={img.url} download={img.name}><button>画像を保存</button></a>{canShare && <button onClick={share}>共有（LINE・Discordなど）</button>}<button className="sub" onClick={() => setImg(null)}>閉じる</button></div>
+      <p style={{ fontSize: 12 }}>スマホでは、画像を長押しして保存もできます。</p><img src={img.url} alt="スタメン画像" style={{ maxWidth: '100%', width: 540 }} /></div>)}
     {myId == null && <p style={{ fontSize: 13 }}>編集するには「チーム操作」ページで自分のチームにログインしてください（このページでは閲覧のみ）。</p>}
     {editable && !roster.length && <p>まだ指名した選手がいません。</p>}
     <p style={{ fontSize: 13 }}>{team?.name}: 指名選手 {roster.length}人（野手 {batters.length} / 投手 {pitchers.length}）／ 登録中の年俸合計 {totalSal.toLocaleString()}万円{editable && unfilled > 0 ? ` ／ 打順は残り${unfilled}枠` : ''}</p>
