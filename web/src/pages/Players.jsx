@@ -8,8 +8,6 @@ const BAT = ['試合', '打席', '打数', '安打', '本塁打', '打点', '盗
 const PIT = ['登板', '勝利', '敗北', 'セーブ', 'ホールド', '投球回', '三振', '四球', '自責点', '防御率'];
 const sortVal = (v) => { if (v == null || v === '' || v === '-') return -Infinity; const n = parseFloat(String(v).replace(/,/g, '')); return Number.isNaN(n) ? -Infinity : n; };
 
-const pc = (p) => ({ background: posColor(p.position) });
-
 export default function Players() {
   const [list, setList] = useState(null);
   const [stats, setStats] = useState({});
@@ -41,6 +39,7 @@ export default function Players() {
     })();
   }, []);
 
+  const pc = (p) => ({ background: posColor(p.position, roleOf(stats, p.player_id)) });
   const kind = tab === 'pitcher' ? 'pitching' : 'batting';
   const cols = tab === 'pitcher' ? PIT : BAT;
   const rows = useMemo(() => {
@@ -49,8 +48,8 @@ export default function Players() {
     const nq = q.replace(/\s/g, '');
     let r = list.filter((p) => (tab === 'pitcher' ? isP(p) : !isP(p)) && (!only || !p.drafted_by) && (!nq || p.name.replace(/\s/g, '').includes(nq))
       && (!team || p.npb_team_code === team) && (!cls || p.roster_class === cls) && (!pool || p.pool === pool)
-      && (tab !== 'pitcher' || !role || roleOf(stats, p.id) === role));
-    const get = (p) => (sort.key === 'salary' ? p.salary : sort.key === 'name' ? p.name : sort.key === 'role' ? ROLES.indexOf(roleOf(stats, p.id)) : sortVal(stats[`${p.id}|${level}|${kind}`]?.[sort.key]));
+      && (tab !== 'pitcher' || !role || roleOf(stats, p.player_id) === role));
+    const get = (p) => (sort.key === 'salary' ? p.salary : sort.key === 'name' ? p.name : sort.key === 'role' ? ROLES.indexOf(roleOf(stats, p.player_id)) : sortVal(stats[`${p.player_id}|${level}|${kind}`]?.[sort.key]));
     r = [...r].sort((a, b) => { const x = get(a), y = get(b); return (x > y ? 1 : x < y ? -1 : 0) * sort.dir; });
     return r;
   }, [list, tab, only, q, team, cls, pool, sort, stats, level, kind, role]);
@@ -76,9 +75,9 @@ export default function Players() {
     <div className="scroll" style={{ maxHeight: '75vh' }}><table><thead><tr>
       {th('name', '選手')}<th>元球団</th><th>区分</th><th>守備</th>{tab === 'pitcher' && th('role', '役割(推定)')}{th('salary', '年俸(万)')}<th>状態</th><th>指名</th>
       {cols.map((c) => th(c, c))}</tr></thead>
-      <tbody>{rows.map((p) => { const s = stats[`${p.id}|${level}|${kind}`]; return (<tr key={p.id}>
+      <tbody>{rows.map((p) => { const s = stats[`${p.player_id}|${level}|${kind}`]; return (<tr key={p.id}>
         <td style={pc(p)}>{p.name}</td><td style={pc(p)}>{TEAMS[p.npb_team_code] || p.npb_team_code || ''}</td><td style={pc(p)}>{p.pool === 'newcomer' ? '新加入' : '再分配'}/{p.roster_class === 'ikusei' ? '育成' : '支配下'}</td>
-        <td style={pc(p)}>{p.position}</td>{tab === 'pitcher' && <td>{roleOf(stats, p.id)}</td>}<td>{p.salary}</td><td>{STATUS[p.status] || p.status}</td><td>{p.drafted_by ? '済' : ''}</td>
+        <td style={pc(p)}>{p.position}</td>{tab === 'pitcher' && <td>{roleOf(stats, p.player_id)}</td>}<td>{p.salary}</td><td>{STATUS[p.status] || p.status}</td><td>{p.drafted_by ? '済' : ''}</td>
         {cols.map((c) => <td key={c} style={{ textAlign: 'right' }}>{s?.[c] ?? ''}</td>)}</tr>); })}</tbody></table></div>
   </>);
 }

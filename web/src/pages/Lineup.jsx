@@ -66,7 +66,7 @@ export default function Lineup() {
     .map((p) => <option key={p.id} value={p.id}>{p.name}（{p.position}{p.role ? `/${p.role}` : ''} {p.salary}万）</option>);
   const picker = (slot, list, withPos) => {
     const v = draft[slot] || {}; const p = v.id && byId[v.id];
-    if (!editable) return (<>{withPos && <td>{v.pos || ''}</td>}<td style={p ? { background: posColor(p.position) } : {}}>{p ? p.name : ''}</td><td>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td><td style={{ textAlign: 'right' }}>{p ? p.salary : ''}</td></>);
+    if (!editable) return (<>{withPos && <td>{v.pos || ''}</td>}<td style={p ? { background: posColor(p.position, roleOf(stats, p.player_id)) } : {}}>{p ? p.name : ''}</td><td>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td><td style={{ textAlign: 'right' }}>{p ? p.salary : ''}</td></>);
     return (<>{withPos && <td><select value={v.pos || ''} onChange={(e) => set(slot, { pos: e.target.value })}><option value="">-</option>
       {POS.filter((x) => x === v.pos || !usedPos(slot).has(x)).map((x) => <option key={x}>{x}</option>)}</select></td>}
       <td><select value={v.id || ''} onChange={(e) => (e.target.value ? set(slot, { id: Number(e.target.value) }) : clear(slot))}><option value="">（未選択）</option>{opts(list, slot)}</select>
