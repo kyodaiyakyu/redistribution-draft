@@ -20,7 +20,6 @@
     // 1分ごとに締切チェックと通知送信
     "crons": ["* * * * *"]
   },
-  "vars": {
-    // 秘密情報（ADMIN_PIN, PIN_SALT, DISCORD_WEBHOOK_URL）は `wrangler secret put` で設定する
-  }
+  // ダッシュボードで設定した変数・シークレットをデプロイで消さない
+  "keep_vars": true
 }
