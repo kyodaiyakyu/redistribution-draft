@@ -23,6 +23,18 @@ function Lottery({ sid, teams, run, A }) {
     {g.teams.map((t) => <button key={t} className="sub" onClick={() => run(async () => { await A(`/sessions/${sid}/bids/resolve`, { season_player_id: Number(pid), winner_team_id: t }); load(); }, `${g.name}は${tn(t)}が獲得`)}>{tn(t)}が当選</button>)}</div>))}</div>;
 }
 
+function BulkStatus({ season, run, A }) {
+  const [text, setText] = useState('');
+  const [rep, setRep] = useState(null);
+  const items = () => text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => { const [name, action, team] = l.split(/[,，\t]/).map((x) => x?.trim()); return { name, action, team: team || undefined }; });
+  const go = (dry) => run(async () => { const r = await A('/season-players/bulk', { season_id: season.id, items: items(), dry_run: dry }); setRep(r.report); }, dry ? '確認しました' : '反映しました');
+  return (<div className="card"><h3>選手の状態を一括変更（MLB移籍・引退・削除）</h3>
+    <p>1行に「選手名,状態」。状態は 現役 / MLB / 引退 / その他 / 削除。同名の選手がいる場合は「選手名,状態,球団コード」。</p>
+    <textarea rows={6} style={{ width: '100%' }} placeholder={'佐藤輝明,MLB\n石川雅規,引退\nデュプランティエ,削除'} value={text} onChange={(e) => setText(e.target.value)} />
+    <div className="row"><button className="sub" onClick={() => go(true)}>確認（反映しない）</button><button onClick={() => confirm('反映しますか？') && go(false)}>反映</button></div>
+    {rep && <pre style={{ maxHeight: 240, overflow: 'auto' }}>{rep.map((r) => `${r.ok ? '○' : '×'} ${r.name}: ${r.result}`).join('\n')}</pre>}</div>);
+}
+
 export default function Admin() {
   const { state, reload } = useDraft(5000);
   const [me, setMe] = useState(null); const [pin, setPin] = useState(''); const [msg, setMsg] = useState('');
@@ -74,6 +86,8 @@ export default function Admin() {
         <input type="file" accept=".csv" onChange={async (e) => { const f = e.target.files[0]; if (!f) return; const rows = parseCsv(await f.text()); setCsvRows(rows); run(async () => setPreview(await A('/import/players/preview', { season_id: season.id, rows })), `${rows.length}行を読み込みました`); }} />
         {preview && <pre style={{ maxHeight: 200, overflow: 'auto' }}>{JSON.stringify(preview.summary || preview, null, 1).slice(0, 3000)}</pre>}
         {csvRows && <button onClick={() => run(() => A('/import/players/commit', { season_id: season.id, rows: csvRows }), '取込を確定しました')}>この内容で取込を確定</button>}</div>
+
+      <BulkStatus season={season} run={run} A={A} />
 
       <div className="card"><h3>ログ・バックアップ</h3><div className="row">
         <button className="sub" onClick={() => run(async () => setLogs((await api('/api/admin/logs')) || []))}>ログ表示</button>

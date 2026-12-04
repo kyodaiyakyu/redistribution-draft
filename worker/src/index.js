@@ -4,7 +4,7 @@ import {
   advance, manualPick, finishTeam, handleTimeout, processTimeouts,
   openBidRound, submitBid, closeBidRound, resolveContest, teamsNeedingBid, voidPick, pauseOf, setFinished,
 } from './engine.js';
-import { computeDeadline } from './logic.js';
+import { computeDeadline, normalizeName } from './logic.js';
 import { flushNotifications, queueNotification } from './notify.js';
 import { previewPlayerImport, commitPlayerImport, importStats } from './importer.js';
 
@@ -486,6 +486,37 @@ admin.put('/season-players/:id', async (c) => {
   if (b.name) await db.prepare('UPDATE players SET name = ? WHERE id = (SELECT player_id FROM season_players WHERE id = ?)').bind(b.name, id).run();
   await audit(db, 'admin', 'update_player', { id, ...b });
   return c.json({ ok: true });
+});
+
+// 状態の一括変更・削除（行: 名前,状態[,球団コード]  状態=現役/MLB/引退/その他/削除）
+admin.post('/season-players/bulk', async (c) => {
+  const db = c.env.DB;
+  const { season_id, items, dry_run } = await c.req.json();
+  const ST = { '現役': 'active', 'MLB': 'mlb', 'MLB移籍': 'mlb', '引退': 'retired', 'その他': 'other' };
+  const { results } = await db.prepare(`SELECT sp.id, sp.npb_team_code, sp.status, pl.name FROM season_players sp
+    JOIN players pl ON pl.id = sp.player_id WHERE sp.season_id = ?`).bind(Number(season_id)).all();
+  const picked = new Set((await db.prepare('SELECT season_player_id FROM picks WHERE season_id = ? AND voided = 0').bind(Number(season_id)).all()).results.map((r) => r.season_player_id));
+  const report = [], stmts = [];
+  for (const it of items || []) {
+    const n = normalizeName(it.name || '');
+    let cands = results.filter((r) => normalizeName(r.name) === n);
+    if (it.team) cands = cands.filter((r) => r.npb_team_code === it.team);
+    if (cands.length !== 1) { report.push({ ...it, result: cands.length ? '同名が複数（球団コードを指定）' : '見つかりません', ok: false }); continue; }
+    const t = cands[0];
+    if (it.action === '削除') {
+      if (picked.has(t.id)) { report.push({ ...it, result: '指名済みのため削除できません', ok: false }); continue; }
+      stmts.push(db.prepare('DELETE FROM queue_entries WHERE season_player_id = ?').bind(t.id), db.prepare('DELETE FROM season_players WHERE id = ?').bind(t.id));
+      report.push({ ...it, result: `削除（${t.name}/${t.npb_team_code}）`, ok: true });
+    } else if (ST[it.action]) {
+      stmts.push(db.prepare('UPDATE season_players SET status = ? WHERE id = ?').bind(ST[it.action], t.id));
+      report.push({ ...it, result: `${t.name}/${t.npb_team_code}: ${t.status} → ${ST[it.action]}`, ok: true });
+    } else report.push({ ...it, result: '状態が不明です', ok: false });
+  }
+  if (!dry_run) {
+    for (let i = 0; i < stmts.length; i += 80) await db.batch(stmts.slice(i, i + 80));
+    await audit(db, 'admin', 'bulk_player_status', { n: stmts.length });
+  }
+  return c.json({ dry_run: !!dry_run, report });
 });
 
 admin.delete('/season-players/:id', async (c) => {
