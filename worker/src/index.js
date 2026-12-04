@@ -202,10 +202,12 @@ app.put('/api/lineup', requireTeam, async (c) => {
     if (!isBat && !isP) throw new AppError('投手枠には投手を入れてください');
     let pos = null;
     if (isBat) {
-      pos = it.pos;
-      if (!LINEUP_POS.includes(pos)) throw new AppError('守備位置を選んでください');
-      if (seenPos.has(pos)) throw new AppError(`守備位置「${pos}」が重複しています`);
-      seenPos.add(pos);
+      pos = it.pos || null; // 守備位置は未選択でも保存できる
+      if (pos) {
+        if (!LINEUP_POS.includes(pos)) throw new AppError(`守備位置が正しくありません: ${pos}`);
+        if (seenPos.has(pos)) throw new AppError(`守備位置「${pos}」が重複しています`);
+        seenPos.add(pos);
+      }
     }
     seenSlot.add(it.slot); seenPlayer.add(id);
     stmts.push(db.prepare('INSERT INTO lineups (season_team_id, slot, season_player_id, pos) VALUES (?, ?, ?, ?)').bind(a.season_team_id, it.slot, id, pos));
