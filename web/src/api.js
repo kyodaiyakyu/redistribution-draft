@@ -9,7 +9,7 @@ try {
 export const rehearsalSeason = () => SEASON;
 const TOKEN_KEY = SEASON ? 'kbs_token_rehearsal' : 'kbs_token';
 export const exitRehearsal = () => { try { sessionStorage.removeItem('kbs_season'); } catch {} window.location.href = '/'; };
-const withSeason = (path) => (SEASON && /^\/api\/(state|players|picks)(\?|$)/.test(path) ? path + (path.includes('?') ? '&' : '?') + 'season=' + SEASON : path);
+const withSeason = (path) => (SEASON && /^\/api\/(state|players|picks|lineups)(\?|$)/.test(path) ? path + (path.includes('?') ? '&' : '?') + 'season=' + SEASON : path);
 export const getToken = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
 export const setToken = (t) => { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch {} };
 
