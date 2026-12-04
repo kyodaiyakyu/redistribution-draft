@@ -23,6 +23,19 @@ function Lottery({ sid, teams, run, A }) {
     {g.teams.map((t) => <button key={t} className="sub" onClick={() => run(async () => { await A(`/sessions/${sid}/bids/resolve`, { season_player_id: Number(pid), winner_team_id: t }); load(); }, `${g.name}は${tn(t)}が獲得`)}>{tn(t)}が当選</button>)}</div>))}</div>;
 }
 
+function OrderEditor({ session, teams, run, A }) {
+  const [open, setOpen] = useState(false);
+  const [ids, setIds] = useState(session.order?.length ? session.order : teams.map((t) => t.id));
+  const name = (id) => teams.find((t) => t.id === id)?.name;
+  const move = (i, d) => { const a = [...ids]; const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; setIds(a); };
+  if (!open) return <button className="sub" onClick={() => { setIds(session.order?.length ? session.order : teams.map((t) => t.id)); setOpen(true); }}>指名順{session.order?.length ? '（設定済）' : '（未設定）'}</button>;
+  return (<div className="card" style={{ width: '100%' }}><b>{session.label} の指名順（上が1位）</b>
+    <ol>{ids.map((id, i) => <li key={id}>{name(id)} <button className="sub" onClick={() => move(i, -1)}>↑</button><button className="sub" onClick={() => move(i, 1)}>↓</button></li>)}</ol>
+    <div className="row"><button onClick={() => run(async () => { await A(`/sessions/${session.id}/order`, { teamIds: ids, applyAll: false }, 'PUT'); setOpen(false); }, '指名順を保存しました')}>このセッションに保存</button>
+      <button className="sub" onClick={() => confirm('未開始の全セッションに同じ指名順を設定しますか？') && run(async () => { await A(`/sessions/${session.id}/order`, { teamIds: ids, applyAll: true }, 'PUT'); setOpen(false); }, '全セッションに設定しました')}>未開始の全セッションに適用</button>
+      <button className="sub" onClick={() => setOpen(false)}>閉じる</button></div></div>);
+}
+
 function BulkStatus({ season, run, A }) {
   const [text, setText] = useState('');
   const [rep, setRep] = useState(null);
@@ -70,7 +83,7 @@ export default function Admin() {
         <b>{s.label}</b><span className="badge">{s.status}</span>
         <label>制限(分)<input type="number" size={4} style={{ width: 70 }} defaultValue={s.time_limit_min ?? ''} onBlur={(e) => run(() => A(`/sessions/${s.id}`, { time_limit_min: e.target.value }, 'PUT'))} /></label>
         <label>候補有時(分)<input type="number" style={{ width: 70 }} defaultValue={s.queue_time_limit_min ?? ''} onBlur={(e) => run(() => A(`/sessions/${s.id}`, { queue_time_limit_min: e.target.value }, 'PUT'))} /></label>
-        <button className="sub" onClick={() => { const ids = prompt('指名順のチームIDをカンマ区切りで入力（例 1,2,3…）', (s.order || []).join(',')); if (ids) run(() => A(`/sessions/${s.id}/order`, { teamIds: ids.split(',').map(Number), applyAll: confirm('未開始の全セッションに適用しますか？') }, 'PUT')); }}>指名順</button>
+        <OrderEditor session={s} teams={state.teams} run={run} A={A} />
         {s.status === 'pending' && <button onClick={() => confirm('開始しますか？') && run(() => A(`/sessions/${s.id}/start`, {}))}>開始</button>}
         {['active', 'bidding'].includes(s.status) && <>
           <button className="sub" onClick={() => run(() => A(`/sessions/${s.id}/pause`, {}))}>一時停止</button>
