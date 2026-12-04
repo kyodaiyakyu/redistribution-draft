@@ -1,4 +1,5 @@
 import { ROLES, roleOf } from '../role.js';
+import Lineup from './Lineup.jsx';
 import React, { useEffect, useState, useCallback } from 'react';
 import { api, setToken, getToken, posColor, fmtTime } from '../api.js';
 import { useDraft } from './useState.js';
@@ -62,5 +63,7 @@ export default function Play() {
         <button className="sub" disabled={!i} onClick={() => { const a = [...queue]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; saveQueue(a); }}>↑</button>
         <button className="sub" onClick={() => saveQueue(queue.filter((x) => x !== id))}>削除</button></li>))}</ol>
     </>)}
+    <hr style={{ margin: '24px 0', border: 0, borderTop: '1px solid var(--line)' }} />
+    <Lineup mode="edit" />
   </>);
 }

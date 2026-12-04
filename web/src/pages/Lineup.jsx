@@ -12,7 +12,9 @@ const DEFAULT_POS = ['捕', '一', '二', '三', '遊', '左', '中', '右', 'DH
 const FIT = { 捕: '捕手', 一: '内野手', 二: '内野手', 三: '内野手', 遊: '内野手', 左: '外野手', 中: '外野手', 右: '外野手' };
 const TEAMS = { g: '巨人', t: '阪神', yb: 'DeNA', c: '広島', d: '中日', s: 'ヤクルト', h: 'ソフトバンク', f: '日本ハム', e: '楽天', l: '西武', m: 'ロッテ', bs: 'オリックス', v: 'ハヤテ', a: 'オイシックス' };
 
-export default function Lineup() {
+// mode='view': 全チームの確認と画像出力のみ（スタメンタブ） / mode='edit': ログイン中の自チームの編集（チーム操作ページ）
+export default function Lineup({ mode = 'view' }) {
+  const editMode = mode === 'edit';
   const { state, picks } = useDraft(15000);
   const [players, setPlayers] = useState([]);
   const [rows, setRows] = useState([]);
@@ -32,8 +34,8 @@ export default function Lineup() {
   useEffect(() => { if (!year) return; api(`/api/stats?year=${year}`).then((r) => { const m = {}; r.forEach((x) => { m[`${x.player_id}|${x.level}|${x.kind}`] = x.data; }); setStats(m); }).catch(() => {}); }, [year]);
 
   const myId = me?.role === 'team' ? me.team.id : null;
-  const teamId = sel ?? myId ?? state?.teams?.[0]?.id ?? null;
-  const editable = myId != null && teamId === myId;
+  const teamId = editMode ? myId : (sel ?? myId ?? state?.teams?.[0]?.id ?? null);
+  const editable = editMode && myId != null && teamId === myId;
 
   const roster = useMemo(() => players.filter((p) => p.drafted_by === teamId).map((p) => ({ ...p, role: p.position === '投手' ? roleOf(stats, p.player_id) : '' })), [players, teamId, stats]);
   const byId = useMemo(() => Object.fromEntries(players.map((p) => [p.id, p])), [players]);
@@ -45,7 +47,7 @@ export default function Lineup() {
     setDraft(d); setDirty(false);
   }, [rows, teamId]);
 
-  if (!state || !state.season) return <p>読み込み中…</p>;
+  if (!state || !state.season || (editMode && myId == null)) return <p>読み込み中…</p>;
   const team = state.teams.find((t) => t.id === teamId);
   const used = new Set(Object.values(draft).map((v) => v.id));
   const batters = roster.filter((p) => p.position !== '投手');
@@ -99,15 +101,15 @@ export default function Lineup() {
   const unfilled = BATS.filter((s) => !draft[s]?.id || !draft[s]?.pos).length;
 
   return (<>
-    <div className="row"><h3 style={{ margin: 0 }}>スタメン・投手陣</h3>
-      <select value={teamId ?? ''} onChange={(e) => { if (dirty && !confirm('保存していない変更があります。破棄しますか？')) return; setSel(Number(e.target.value)); setMsg(''); }}>
-        {state.teams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.id === myId ? '（あなた）' : ''}</option>)}</select>
+    <div className="row"><h3 style={{ margin: 0 }}>{editMode ? 'スタメン・投手陣を編集' : 'スタメン・投手陣'}</h3>
+      {!editMode && <select value={teamId ?? ''} onChange={(e) => { setSel(Number(e.target.value)); setMsg(''); }}>
+        {state.teams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.id === myId ? '（あなた）' : ''}</option>)}</select>}
       {editable && <><button disabled={!dirty} onClick={save}>保存</button>{dirty && <span className="err">未保存の変更があります</span>}</>}
-      <button className="sub" disabled={dirty || !used.size} title={dirty ? '先に保存してください' : ''} onClick={makeImage}>画像にする</button>
+      {!editMode && <button className="sub" disabled={!used.size} onClick={makeImage}>画像にする</button>}
       {msg && <span>{msg}</span>}</div>
     {img && (<div className="card"><div className="row"><a href={img.url} download={img.name}><button>画像を保存</button></a>{canShare && <button onClick={share}>共有（LINE・Discordなど）</button>}<button className="sub" onClick={() => setImg(null)}>閉じる</button></div>
       <p style={{ fontSize: 12 }}>スマホでは、画像を長押しして保存もできます。</p><img src={img.url} alt="スタメン画像" style={{ maxWidth: '100%', width: 540 }} /></div>)}
-    {myId == null && <p style={{ fontSize: 13 }}>編集するには「チーム操作」ページで自分のチームにログインしてください（このページでは閲覧のみ）。</p>}
+    {!editMode && <p style={{ fontSize: 13 }}>確認と画像の出力ができます。編集は「チーム操作」ページから、自分のチームにログインして行います。</p>}
     {editable && !roster.length && <p>まだ指名した選手がいません。</p>}
     <p style={{ fontSize: 13 }}>{team?.name}: 指名選手 {roster.length}人（野手 {batters.length} / 投手 {pitchers.length}）／ 登録中の年俸合計 {totalSal.toLocaleString()}万円{editable && unfilled > 0 ? ` ／ 打順は残り${unfilled}枠` : ''}</p>
     <div className="row" style={{ alignItems: 'flex-start' }}>
