@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kbs-draft",
+  "main": "worker/src/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kbs-draft",
+      // 本番作成後に `wrangler d1 create kbs-draft` で表示されるIDに置き換える
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "worker/migrations"
+    }
+  ],
+  "triggers": {
+    // 1分ごとに締切チェックと通知送信
+    "crons": ["* * * * *"]
+  },
+  "vars": {
+    // 秘密情報（ADMIN_PIN, PIN_SALT, DISCORD_WEBHOOK_URL）は `wrangler secret put` で設定する
+  }
+}

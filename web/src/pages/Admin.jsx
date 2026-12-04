@@ -1,0 +1,85 @@
+import React, { useEffect, useState } from 'react';
+import { api, setToken, getToken, fmtTime } from '../api.js';
+import { useDraft } from './useState.js';
+
+function parseCsv(text) {
+  const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter(Boolean);
+  const split = (l) => { const o = []; let c = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === ',' && !q) { o.push(c); c = ''; } else c += ch; } o.push(c); return o; };
+  const head = split(lines[0]).map((h) => h.trim());
+  return lines.slice(1).map((l) => Object.fromEntries(split(l).map((v, i) => [head[i], v.trim()])));
+}
+
+function Lottery({ sid, teams, run, A }) {
+  const [info, setInfo] = useState(null);
+  const load = () => api(`/api/sessions/${sid}/bids`).then(setInfo).catch(() => {});
+  useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [sid]);
+  const closed = info?.rounds?.filter((r) => r.status === 'closed').pop();
+  const pend = (closed?.bids || []).filter((b) => b.result === 'pending');
+  const groups = {};
+  pend.forEach((b) => { (groups[b.season_player_id] ||= { name: b.player_name, teams: [] }).teams.push(b.season_team_id); });
+  const tn = (id) => teams.find((t) => t.id === id)?.name;
+  return <div style={{ width: '100%' }}>{Object.entries(groups).map(([pid, g]) => (<div key={pid} className="row">
+    <b>{g.name}</b> 競合: {g.teams.length > 1 ? '' : '(単独)'}
+    {g.teams.map((t) => <button key={t} className="sub" onClick={() => run(async () => { await A(`/sessions/${sid}/bids/resolve`, { season_player_id: Number(pid), winner_team_id: t }); load(); }, `${g.name}は${tn(t)}が獲得`)}>{tn(t)}が当選</button>)}</div>))}</div>;
+}
+
+export default function Admin() {
+  const { state, reload } = useDraft(5000);
+  const [me, setMe] = useState(null); const [pin, setPin] = useState(''); const [msg, setMsg] = useState('');
+  const [csvRows, setCsvRows] = useState(null); const [preview, setPreview] = useState(null);
+  const [logs, setLogs] = useState([]);
+  const loadMe = () => api('/api/me').then(setMe).catch(() => setMe({}));
+  useEffect(() => { loadMe(); }, []);
+  const run = async (fn, ok = '完了しました') => { try { const r = await fn(); setMsg(ok); reload(); return r; } catch (e) { setMsg(e.message); } };
+  if (!me || !state) return <p>読み込み中…</p>;
+  if (me.role !== 'admin') return (<div className="card"><h3>管理者ログイン</h3><div className="row">
+    <input type="password" placeholder="管理者PIN" value={pin} onChange={(e) => setPin(e.target.value)} />
+    <button onClick={() => run(async () => { const r = await api('/api/login', { method: 'POST', body: { admin: true, pin } }); setToken(r.token); await loadMe(); })}>ログイン</button></div><p className="err">{msg}</p></div>);
+  const A = (p, body, method = 'POST') => api('/api/admin' + p, { method, body });
+  const season = state.season;
+  return (<>
+    {msg && <p>{msg}</p>}
+    {!season && <div className="card"><button onClick={() => run(() => A('/seasons', { year: 2026 }), '2026年度を作成しました')}>2026年度を作成</button></div>}
+    {season && (<>
+      <div className="card"><h3>シーズン設定（{season.name}）</h3><div className="row">
+        <label>サラリーキャップ(万円) <input type="number" defaultValue={season.salary_cap} onBlur={(e) => run(() => A(`/seasons/${season.id}`, { salary_cap: Number(e.target.value) }, 'PUT'))} /></label>
+        <label>支配下上限 <input type="number" defaultValue={season.shihaka_limit} onBlur={(e) => run(() => A(`/seasons/${season.id}`, { shihaka_limit: Number(e.target.value) }, 'PUT'))} /></label>
+        <label><input type="checkbox" defaultChecked={!!season.night_pause_enabled} onChange={(e) => run(() => A(`/seasons/${season.id}`, { night_pause_enabled: e.target.checked ? 1 : 0 }, 'PUT'))} /> 夜間停止</label>
+        <input defaultValue={season.night_pause_start} size={5} onBlur={(e) => run(() => A(`/seasons/${season.id}`, { night_pause_start: e.target.value }, 'PUT'))} />〜
+        <input defaultValue={season.night_pause_end} size={5} onBlur={(e) => run(() => A(`/seasons/${season.id}`, { night_pause_end: e.target.value }, 'PUT'))} /></div></div>
+
+      <div className="card"><h3>チーム（名前・PIN・Discord）</h3><table><thead><tr><th>#</th><th>名前</th><th>略称</th><th>色</th><th>担当</th><th>PIN再設定</th></tr></thead><tbody>
+        {state.teams.map((t) => (<tr key={t.id}><td>{t.id}</td>
+          {['name', 'short_name', 'color', 'owner_name'].map((f) => <td key={f}><input defaultValue={t[f] || ''} size={f === 'color' ? 8 : 14} onBlur={(e) => e.target.value !== (t[f] || '') && run(() => A(`/teams/${t.id}`, { [f]: e.target.value }, 'PUT'))} /></td>)}
+          <td><input placeholder={t.has_pin ? '設定済' : '未設定'} size={8} onKeyDown={(e) => e.key === 'Enter' && run(() => A(`/teams/${t.id}`, { pin: e.target.value }, 'PUT'), 'PINを設定しました')} /></td></tr>))}</tbody></table>
+        <small>PIN欄は4〜8桁の数字を入力して Enter</small></div>
+
+      <div className="card"><h3>セッション進行</h3>{state.sessions.map((s) => (<div key={s.id} className="row" style={{ marginBottom: 8 }}>
+        <b>{s.label}</b><span className="badge">{s.status}</span>
+        <label>制限(分)<input type="number" size={4} style={{ width: 70 }} defaultValue={s.time_limit_min ?? ''} onBlur={(e) => run(() => A(`/sessions/${s.id}`, { time_limit_min: e.target.value }, 'PUT'))} /></label>
+        <label>候補有時(分)<input type="number" style={{ width: 70 }} defaultValue={s.queue_time_limit_min ?? ''} onBlur={(e) => run(() => A(`/sessions/${s.id}`, { queue_time_limit_min: e.target.value }, 'PUT'))} /></label>
+        <button className="sub" onClick={() => { const ids = prompt('指名順のチームIDをカンマ区切りで入力（例 1,2,3…）', (s.order || []).join(',')); if (ids) run(() => A(`/sessions/${s.id}/order`, { teamIds: ids.split(',').map(Number), applyAll: confirm('未開始の全セッションに適用しますか？') }, 'PUT')); }}>指名順</button>
+        {s.status === 'pending' && <button onClick={() => confirm('開始しますか？') && run(() => A(`/sessions/${s.id}/start`, {}))}>開始</button>}
+        {['active', 'bidding'].includes(s.status) && <>
+          <button className="sub" onClick={() => run(() => A(`/sessions/${s.id}/pause`, {}))}>一時停止</button>
+          <button className="sub" onClick={() => run(() => A(`/sessions/${s.id}/resume`, {}))}>再開</button>
+          <button className="sub" onClick={() => run(() => A(`/sessions/${s.id}/force-timeout`, {}))}>強制タイムアウト</button>
+          {s.status === 'bidding' && <>
+            <button className="sub" onClick={() => run(() => A(`/sessions/${s.id}/bids/open`, {}), '再入札を開始しました')}>再入札開始</button>
+            <button className="sub" onClick={() => run(() => A(`/sessions/${s.id}/bids/close`, {}))}>入札締切</button>
+            <Lottery sid={s.id} teams={state.teams} run={run} A={A} /></>}
+          <span>手番: {state.teams.find((t) => t.id === s.current_team_id)?.name || '-'} / {fmtTime(s.deadline_at)}</span></>}</div>))}</div>
+
+      <div className="card"><h3>選手データ取込（CSV）</h3>
+        <input type="file" accept=".csv" onChange={async (e) => { const f = e.target.files[0]; if (!f) return; const rows = parseCsv(await f.text()); setCsvRows(rows); run(async () => setPreview(await A('/import/players/preview', { season_id: season.id, rows })), `${rows.length}行を読み込みました`); }} />
+        {preview && <pre style={{ maxHeight: 200, overflow: 'auto' }}>{JSON.stringify(preview.summary || preview, null, 1).slice(0, 3000)}</pre>}
+        {csvRows && <button onClick={() => run(() => A('/import/players/commit', { season_id: season.id, rows: csvRows }), '取込を確定しました')}>この内容で取込を確定</button>}</div>
+
+      <div className="card"><h3>ログ・バックアップ</h3><div className="row">
+        <button className="sub" onClick={() => run(async () => setLogs((await api('/api/admin/logs')) || []))}>ログ表示</button>
+        <button className="sub" onClick={() => run(() => A('/test-notification', {}), 'テスト通知を送りました')}>Discordテスト通知</button>
+        <button className="sub" onClick={async () => { const d = await api('/api/admin/backup'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d)], { type: 'application/json' })); a.download = `kbs-backup-${Date.now()}.json`; a.click(); }}>バックアップDL</button></div>
+        <pre style={{ maxHeight: 200, overflow: 'auto' }}>{logs.map((l) => `${l.created_at} ${l.action} ${l.detail || ''}`).join('\n')}</pre></div>
+    </>)}
+  </>);
+}
