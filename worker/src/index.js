@@ -527,6 +527,16 @@ admin.post('/sessions/:id/proxy-pick', async (c) => {
   return c.json({ ok: true });
 });
 
+// 管理者による代理入札（オーナーが入札できない時用）
+admin.post('/sessions/:id/proxy-bid', async (c) => {
+  const db = c.env.DB;
+  const id = Number(c.req.param('id'));
+  const { team_id, season_player_id } = await c.req.json();
+  await submitBid(db, id, Number(team_id), Number(season_player_id));
+  await audit(db, 'admin', 'proxy_bid', { id, team_id, season_player_id });
+  return c.json({ ok: true });
+});
+
 admin.post('/sessions/:id/force-timeout', async (c) => {
   const db = c.env.DB;
   const s = await getSession(db, Number(c.req.param('id')));

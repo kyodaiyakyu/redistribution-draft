@@ -125,7 +125,7 @@ function Checklist({ state, players, setTab }) {
     <p style={{ fontSize: 12 }}>成績・MLB/引退の反映、Discordテスト通知、リハーサルは「データ取込」「記録」「準備」のタブから。詳しくは docs/本番確認チェックリスト.md。</p></div>);
 }
 
-function TurnPanel({ s, state, players, run, A }) {
+function TurnPanel({ s, state, players, run, A, setMsg }) {
   const [min, setMin] = useState(60); const [tid, setTid] = useState('');
   const teamName = (id) => state.teams.find((t) => t.id === id)?.name || '-';
   const avail = players.filter((p) => !p.drafted_by && p.pool === s.pool && p.roster_class === s.roster_class && p.status === 'active');
@@ -149,6 +149,9 @@ function TurnPanel({ s, state, players, run, A }) {
         <button className="sub" disabled={!tid} onClick={() => run(() => A(`/sessions/${s.id}/finish-team`, { team_id: Number(tid), undo: true }), '選択終了を取り消しました')}>終了を取り消す</button></div></>)}
     {s.status === 'bidding' && (<>
       <p>1巡目の入札受付中です。全チームが入札したら「入札締切」で結果を確定します。</p>
+      <div className="row"><span>代理入札:</span>
+        <select value={tid} onChange={(e) => setTid(e.target.value)}><option value="">チームを選択</option>{state.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+        <PlayerPicker players={avail} buttonText="代理で入札" onPick={(id) => tid ? confirm('代理で入札します。よろしいですか？') && run(() => A(`/sessions/${s.id}/proxy-bid`, { team_id: Number(tid), season_player_id: id }), '代理入札しました') : setMsg('先にチームを選んでください')} /></div>
       <div className="row"><button onClick={() => run(() => A(`/sessions/${s.id}/bids/close`, {}), '入札を締め切りました')}>入札締切</button>
         <button className="sub" onClick={() => run(() => A(`/sessions/${s.id}/bids/open`, {}), '再入札を開始しました')}>再入札開始</button></div>
       <Lottery sid={s.id} teams={state.teams} run={run} A={A} /></>)}
@@ -225,7 +228,7 @@ export default function Admin() {
         <RehearsalCard run={run} A={A} />
       </>)}
       {cur === 'run' && (<>
-        {state.sessions.map((s) => <TurnPanel key={s.id} s={s} state={state} players={players} run={run} A={A} />)}
+        {state.sessions.map((s) => <TurnPanel key={s.id} s={s} state={state} players={players} run={run} A={A} setMsg={setMsg} />)}
       </>)}
       {cur === 'fix' && <PicksPanel state={state} picks={picks} players={players} run={run} A={A} />}
       {cur === 'data' && (<>
