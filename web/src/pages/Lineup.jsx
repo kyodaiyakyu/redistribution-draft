@@ -1,0 +1,99 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { api, posColor } from '../api.js';
+import { useDraft } from './useState.js';
+import { roleOf } from '../role.js';
+
+const BATS = Array.from({ length: 9 }, (_, i) => `B${i + 1}`);
+const SPS = Array.from({ length: 6 }, (_, i) => `SP${i + 1}`);
+const RPS = Array.from({ length: 6 }, (_, i) => `RP${i + 1}`);
+const POS = ['捕', '一', '二', '三', '遊', '左', '中', '右', 'DH'];
+const DEFAULT_POS = ['捕', '一', '二', '三', '遊', '左', '中', '右', 'DH'];
+const FIT = { 捕: '捕手', 一: '内野手', 二: '内野手', 三: '内野手', 遊: '内野手', 左: '外野手', 中: '外野手', 右: '外野手' };
+const TEAMS = { g: '巨人', t: '阪神', yb: 'DeNA', c: '広島', d: '中日', s: 'ヤクルト', h: 'ソフトバンク', f: '日本ハム', e: '楽天', l: '西武', m: 'ロッテ', bs: 'オリックス', v: 'ハヤテ', a: 'オイシックス' };
+
+export default function Lineup() {
+  const { state, picks } = useDraft(15000);
+  const [players, setPlayers] = useState([]);
+  const [rows, setRows] = useState([]);
+  const [stats, setStats] = useState({});
+  const [me, setMe] = useState(null);
+  const [sel, setSel] = useState(null);
+  const [draft, setDraft] = useState({}); // slot -> {id, pos}
+  const [dirty, setDirty] = useState(false);
+  const [msg, setMsg] = useState('');
+  const year = state?.season?.year;
+
+  const loadMe = useCallback(() => api('/api/me').then(setMe).catch(() => setMe({ role: null })), []);
+  const loadLineups = useCallback(() => api('/api/lineups').then(setRows).catch(() => {}), []);
+  useEffect(() => { loadMe(); loadLineups(); }, [loadMe, loadLineups]);
+  useEffect(() => { api('/api/players').then(setPlayers).catch(() => {}); }, [picks.length]);
+  useEffect(() => { if (!year) return; api(`/api/stats?year=${year}`).then((r) => { const m = {}; r.forEach((x) => { m[`${x.player_id}|${x.level}|${x.kind}`] = x.data; }); setStats(m); }).catch(() => {}); }, [year]);
+
+  const myId = me?.role === 'team' ? me.team.id : null;
+  const teamId = sel ?? myId ?? state?.teams?.[0]?.id ?? null;
+  const editable = myId != null && teamId === myId;
+
+  const roster = useMemo(() => players.filter((p) => p.drafted_by === teamId).map((p) => ({ ...p, role: p.position === '投手' ? roleOf(stats, p.player_id) : '' })), [players, teamId, stats]);
+  const byId = useMemo(() => Object.fromEntries(players.map((p) => [p.id, p])), [players]);
+
+  // 保存済みの内容を編集用に読み込む（チームを切り替えた時・保存後）
+  useEffect(() => {
+    const d = {};
+    rows.filter((r) => r.season_team_id === teamId).forEach((r) => { d[r.slot] = { id: r.season_player_id, pos: r.pos || '' }; });
+    setDraft(d); setDirty(false);
+  }, [rows, teamId]);
+
+  if (!state || !state.season) return <p>読み込み中…</p>;
+  const team = state.teams.find((t) => t.id === teamId);
+  const used = new Set(Object.values(draft).map((v) => v.id));
+  const batters = roster.filter((p) => p.position !== '投手');
+  const pitchers = roster.filter((p) => p.position === '投手');
+  const set = (slot, patch) => { setDraft((d) => ({ ...d, [slot]: { id: null, pos: '', ...d[slot], ...patch } })); setDirty(true); };
+  const clear = (slot) => { setDraft((d) => { const n = { ...d }; delete n[slot]; return n; }); setDirty(true); };
+  const usedPos = (except) => new Set(BATS.filter((s) => s !== except).map((s) => draft[s]?.pos).filter(Boolean));
+  const save = async () => {
+    try {
+      const items = Object.entries(draft).filter(([, v]) => v.id).map(([slot, v]) => ({ slot, season_player_id: v.id, pos: v.pos || null }));
+      await api('/api/lineup', { method: 'PUT', body: { items } });
+      setMsg('保存しました'); await loadLineups();
+    } catch (e) { setMsg(e.message); }
+  };
+  const fitWarn = (slot) => { const v = draft[slot]; const p = v?.id && byId[v.id]; return p && v.pos && FIT[v.pos] && p.position !== FIT[v.pos] ? '適性外' : ''; };
+
+  const opts = (list, slot) => list.filter((p) => !used.has(p.id) || draft[slot]?.id === p.id)
+    .map((p) => <option key={p.id} value={p.id}>{p.name}（{p.position}{p.role ? `/${p.role}` : ''} {p.salary}万）</option>);
+  const picker = (slot, list, withPos) => {
+    const v = draft[slot] || {}; const p = v.id && byId[v.id];
+    if (!editable) return (<>{withPos && <td>{v.pos || ''}</td>}<td style={p ? { background: posColor(p.position) } : {}}>{p ? p.name : ''}</td><td>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td><td style={{ textAlign: 'right' }}>{p ? p.salary : ''}</td></>);
+    return (<>{withPos && <td><select value={v.pos || ''} onChange={(e) => set(slot, { pos: e.target.value })}><option value="">-</option>
+      {POS.filter((x) => x === v.pos || !usedPos(slot).has(x)).map((x) => <option key={x}>{x}</option>)}</select></td>}
+      <td><select value={v.id || ''} onChange={(e) => (e.target.value ? set(slot, { id: Number(e.target.value) }) : clear(slot))}><option value="">（未選択）</option>{opts(list, slot)}</select>
+        {withPos && fitWarn(slot) && <span style={{ color: '#c60', marginLeft: 6 }}>{fitWarn(slot)}</span>}</td>
+      <td>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td><td style={{ textAlign: 'right' }}>{p ? p.salary : ''}</td></>);
+  };
+  const table = (title, slots, list, withPos, labelOf) => (<div className="card"><h3>{title}</h3><table>
+    <thead><tr><th></th>{withPos && <th>守備</th>}<th>選手</th><th>元球団</th><th>年俸(万)</th></tr></thead>
+    <tbody>{slots.map((s) => (<tr key={s}><td>{labelOf(s)}</td>{picker(s, list, withPos)}</tr>))}</tbody></table></div>);
+  const totalSal = [...used].reduce((a, id) => a + (Number(byId[id]?.salary) || 0), 0);
+  const unfilled = BATS.filter((s) => !draft[s]?.id || !draft[s]?.pos).length;
+
+  return (<>
+    <div className="row"><h3 style={{ margin: 0 }}>スタメン・投手陣</h3>
+      <select value={teamId ?? ''} onChange={(e) => { if (dirty && !confirm('保存していない変更があります。破棄しますか？')) return; setSel(Number(e.target.value)); setMsg(''); }}>
+        {state.teams.map((t) => <option key={t.id} value={t.id}>{t.name}{t.id === myId ? '（あなた）' : ''}</option>)}</select>
+      {editable && <><button disabled={!dirty} onClick={save}>保存</button>{dirty && <span className="err">未保存の変更があります</span>}</>}
+      {msg && <span>{msg}</span>}</div>
+    {myId == null && <p style={{ fontSize: 13 }}>編集するには「チーム操作」ページで自分のチームにログインしてください（このページでは閲覧のみ）。</p>}
+    {editable && !roster.length && <p>まだ指名した選手がいません。</p>}
+    <p style={{ fontSize: 13 }}>{team?.name}: 指名選手 {roster.length}人（野手 {batters.length} / 投手 {pitchers.length}）／ 登録中の年俸合計 {totalSal.toLocaleString()}万円{editable && unfilled > 0 ? ` ／ 打順は残り${unfilled}枠` : ''}</p>
+    <div className="row" style={{ alignItems: 'flex-start' }}>
+      {table('打順', BATS, batters, true, (s) => `${s.slice(1)}番`)}
+      <div>
+        {table('先発ローテーション', SPS, pitchers, false, (s) => `先発${s.slice(2)}`)}
+        {table('中継ぎ', RPS, pitchers, false, (s) => `中継ぎ${s.slice(2)}`)}
+        {table('抑え', ['CL'], pitchers, false, () => '抑え')}
+      </div>
+    </div>
+    {editable && <p style={{ fontSize: 12 }}>野手は打順1〜9に守備位置(捕・一・二・三・遊・左・中・右・DH)を1つずつ割り当てます。守備位置は選手の登録ポジション(捕手/内野手/外野手)と合わないと「適性外」と出ますが、保存はできます。</p>}
+  </>);
+}

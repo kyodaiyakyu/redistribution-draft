@@ -149,6 +149,71 @@ app.post('/api/login', async (c) => {
   return c.json({ token, role, teamId });
 });
 
+// ===== スタメン・投手陣（各チームが指名した選手から組む） =====
+const LINEUP_SLOTS = [...Array.from({ length: 9 }, (_, i) => `B${i + 1}`), ...Array.from({ length: 6 }, (_, i) => `SP${i + 1}`), ...Array.from({ length: 6 }, (_, i) => `RP${i + 1}`), 'CL'];
+const LINEUP_POS = ['捕', '一', '二', '三', '遊', '左', '中', '右', 'DH'];
+let lineupReady = false;
+async function ensureLineupTable(db) {
+  if (lineupReady) return;
+  await db.prepare(`CREATE TABLE IF NOT EXISTS lineups (
+    season_team_id INTEGER NOT NULL REFERENCES season_teams(id),
+    slot TEXT NOT NULL,
+    season_player_id INTEGER NOT NULL REFERENCES season_players(id),
+    pos TEXT,
+    PRIMARY KEY (season_team_id, slot)
+  )`).run();
+  lineupReady = true;
+}
+
+app.get('/api/lineups', async (c) => {
+  const db = c.env.DB;
+  await ensureLineupTable(db);
+  const season = await currentSeason(db, c.req.query('season'));
+  if (!season) return c.json([]);
+  // 指名が取り消された選手は表示しない
+  const { results } = await db.prepare(`SELECT l.season_team_id, l.slot, l.season_player_id, l.pos, pl.name AS player_name, sp.position
+    FROM lineups l JOIN season_teams st ON st.id = l.season_team_id
+    JOIN season_players sp ON sp.id = l.season_player_id JOIN players pl ON pl.id = sp.player_id
+    WHERE st.season_id = ? AND EXISTS (SELECT 1 FROM picks p WHERE p.season_player_id = l.season_player_id AND p.season_team_id = l.season_team_id AND p.voided = 0)`).bind(season.id).all();
+  return c.json(results);
+});
+
+app.put('/api/lineup', requireTeam, async (c) => {
+  const db = c.env.DB;
+  await ensureLineupTable(db);
+  const a = c.get('auth');
+  const items = (await c.req.json()).items;
+  if (!Array.isArray(items)) throw new AppError('形式が正しくありません');
+  const { results: mine } = await db.prepare(`SELECT sp.id, sp.position FROM picks p JOIN season_players sp ON sp.id = p.season_player_id
+    WHERE p.season_team_id = ? AND p.voided = 0 AND p.season_player_id IS NOT NULL`).bind(a.season_team_id).all();
+  const own = Object.fromEntries(mine.map((r) => [r.id, r.position]));
+  const seenSlot = new Set(), seenPlayer = new Set(), seenPos = new Set();
+  const stmts = [db.prepare('DELETE FROM lineups WHERE season_team_id = ?').bind(a.season_team_id)];
+  for (const it of items) {
+    if (!it.season_player_id) continue;
+    const id = Number(it.season_player_id);
+    if (!LINEUP_SLOTS.includes(it.slot)) throw new AppError(`枠が正しくありません: ${it.slot}`);
+    if (seenSlot.has(it.slot)) throw new AppError('同じ枠が重複しています');
+    if (!(id in own)) throw new AppError('自チームが指名した選手ではありません');
+    if (seenPlayer.has(id)) throw new AppError('同じ選手を複数の枠に入れることはできません');
+    const isP = own[id] === '投手';
+    const isBat = it.slot.startsWith('B');
+    if (isBat && isP) throw new AppError('投手は打順に入れられません');
+    if (!isBat && !isP) throw new AppError('投手枠には投手を入れてください');
+    let pos = null;
+    if (isBat) {
+      pos = it.pos;
+      if (!LINEUP_POS.includes(pos)) throw new AppError('守備位置を選んでください');
+      if (seenPos.has(pos)) throw new AppError(`守備位置「${pos}」が重複しています`);
+      seenPos.add(pos);
+    }
+    seenSlot.add(it.slot); seenPlayer.add(id);
+    stmts.push(db.prepare('INSERT INTO lineups (season_team_id, slot, season_player_id, pos) VALUES (?, ?, ?, ?)').bind(a.season_team_id, it.slot, id, pos));
+  }
+  await db.batch(stmts);
+  return c.json({ ok: true });
+});
+
 app.get('/api/me', async (c) => {
   const a = await authOf(c);
   if (!a) return c.json({ role: null });
@@ -313,11 +378,13 @@ admin.delete('/rehearsal/:id', async (c) => {
   const id = Number(c.req.param('id'));
   const s = await db.prepare('SELECT * FROM seasons WHERE id = ?').bind(id).first();
   if (!s || s.status !== 'rehearsal') throw new AppError('リハーサル用シーズンではないため削除できません', 400);
+  await ensureLineupTable(db);
   const T = '(SELECT id FROM season_teams WHERE season_id = ?)';
   const S = '(SELECT id FROM draft_sessions WHERE season_id = ?)';
   await db.batch([
     db.prepare(`DELETE FROM auth_sessions WHERE season_team_id IN ${T}`).bind(id),
     db.prepare(`DELETE FROM push_subscriptions WHERE season_team_id IN ${T}`).bind(id),
+    db.prepare(`DELETE FROM lineups WHERE season_team_id IN ${T}`).bind(id),
     db.prepare(`DELETE FROM queue_entries WHERE session_id IN ${S}`).bind(id),
     db.prepare(`DELETE FROM team_session_states WHERE session_id IN ${S}`).bind(id),
     db.prepare(`DELETE FROM bids WHERE bid_round_id IN (SELECT id FROM bid_rounds WHERE session_id IN ${S})`).bind(id),
