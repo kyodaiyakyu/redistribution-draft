@@ -186,6 +186,55 @@ export async function manualPick(db, sessionId, teamId, spId, actor, nowMs) {
   return advance(db, sessionId, nowMs);
 }
 
+/**
+ * 代理指名の候補: 手番中のチームの候補リストから、指名可能な最上位の1人だけを返す
+ * （候補リストの中身は、手番中のこの1人以外は見せない）
+ */
+async function assertTeamsInSession(db, session, ...teamIds) {
+  for (const id of teamIds) {
+    const t = await db.prepare('SELECT season_id FROM season_teams WHERE id = ?').bind(id).first();
+    if (!t || t.season_id !== session.season_id) throw new AppError('このセッションのチームではありません');
+  }
+}
+
+export async function proxyCandidate(db, sessionId, teamId, actorTeamId) {
+  const session = await getSession(db, sessionId);
+  await assertTeamsInSession(db, session, teamId, ...(actorTeamId ? [actorTeamId] : []));
+  if (session.status === 'bidding') return { state: 'bidding' };
+  if (session.status !== 'active') return { state: 'inactive' };
+  if (session.current_team_id !== teamId) return { state: 'not_turn', currentTeamId: session.current_team_id };
+  const season = await getSeason(db, session.season_id);
+  const team = await db.prepare('SELECT * FROM season_teams WHERE id = ?').bind(teamId).first();
+  const stats = await getTeamStats(db, session.season_id, teamId);
+  const queue = await getQueueWithStatus(db, session, teamId);
+  // 本人の「自動指名」設定に関わらず、候補リストを上から見る
+  const d = decideAutoAction(queue, stats, rulesOf(session, season, { ...team, auto_mode: 'queue_then_pass' }));
+  if (d.action === 'pass_limit') return { state: 'limit', session, deadline_at: session.deadline_at };
+  if (d.action !== 'pick') return { state: 'empty', session, deadline_at: session.deadline_at, queueSize: queue.length };
+  const p = await db.prepare(`SELECT sp.id, pl.name, sp.position, sp.salary, sp.npb_team_code, sp.pitcher_role
+    FROM season_players sp JOIN players pl ON pl.id = sp.player_id WHERE sp.id = ?`).bind(d.season_player_id).first();
+  return { state: 'ready', session, candidate: p, deadline_at: session.deadline_at };
+}
+
+/** 代理指名の実行（サーバーが候補を再計算し、画面に出ていた選手と一致したときだけ指名する） */
+export async function proxyPick(db, sessionId, targetTeamId, spId, actorTeamId, nowMs) {
+  if (targetTeamId === actorTeamId) throw new AppError('自分のチームは、通常の指名で選んでください');
+  const c = await proxyCandidate(db, sessionId, targetTeamId, actorTeamId);
+  if (c.state === 'bidding') throw new AppError('1位入札中は代理指名できません');
+  if (c.state !== 'ready') throw new AppError('そのチームは今、代理指名できる状態ではありません（手番が変わった可能性があります）', 409);
+  if (c.candidate.id !== spId) throw new AppError('候補が変わりました。画面を更新してやり直してください', 409);
+  const session = c.session;
+  await recordTurnPick(db, session, targetTeamId, c.candidate.id, c.candidate.salary, 'manual', `proxy:${actorTeamId}>${targetTeamId}`, nowMs);
+  const t = await teamName(db, targetTeamId);
+  const a = await teamName(db, actorTeamId);
+  await queueNotification(db, {
+    kind: 'pick', dedupeKey: `pick:${session.id}:${session.current_round}:${targetTeamId}`, sendAfter: nowMs,
+    text: `【${session.label}】${session.current_round}巡目 ${t.name}：${c.candidate.name}（${c.candidate.position || ''}）※${a.name}が代理指名`,
+  });
+  await db.prepare('INSERT INTO audit_logs (actor, action, detail) VALUES (?, ?, ?)').bind(`team:${actorTeamId}`, 'proxy_nominate', JSON.stringify({ sessionId, targetTeamId, spId })).run();
+  return advance(db, sessionId, nowMs);
+}
+
 /** 選択終了（自分の手番でなくても可。手番中ならパスして次へ） */
 export async function finishTeam(db, sessionId, teamId, reason, actor, nowMs) {
   const session = await getSession(db, sessionId);

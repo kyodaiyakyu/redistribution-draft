@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import {
   AppError, iso, getSession, getSeason, getBaseOrder, getTeamStats, getSeasonPlayer,
-  advance, manualPick, finishTeam, handleTimeout, processTimeouts,
+  advance, manualPick, proxyCandidate, proxyPick, finishTeam, handleTimeout, processTimeouts,
   openBidRound, submitBid, closeBidRound, resolveContest, teamsNeedingBid, voidPick, pauseOf, setFinished,
 } from './engine.js';
 import { computeDeadline, normalizeName } from './logic.js';
@@ -237,6 +237,22 @@ app.post('/api/sessions/:id/pick', requireTeam, async (c) => {
   const a = c.get('auth');
   const { season_player_id } = await c.req.json();
   await manualPick(c.env.DB, Number(c.req.param('id')), a.season_team_id, Number(season_player_id), `team:${a.season_team_id}`, now());
+  afterWrite(c);
+  return c.json({ ok: true });
+});
+
+// 代理指名: 手番中の他チームについて、候補リストの最上位（指名可能な1人）だけを表示して指名する
+app.get('/api/sessions/:id/proxy/:teamId', requireTeam, async (c) => {
+  const a = c.get('auth');
+  const target = Number(c.req.param('teamId'));
+  if (target === a.season_team_id) throw new AppError('他のチームを選んでください');
+  const r = await proxyCandidate(c.env.DB, Number(c.req.param('id')), target, a.season_team_id);
+  return c.json({ state: r.state, candidate: r.candidate || null, deadline_at: r.deadline_at || null, current_team_id: r.currentTeamId ?? null, round: r.session?.current_round ?? null });
+});
+app.post('/api/sessions/:id/proxy-nominate', requireTeam, async (c) => {
+  const a = c.get('auth');
+  const { team_id, season_player_id } = await c.req.json();
+  await proxyPick(c.env.DB, Number(c.req.param('id')), Number(team_id), Number(season_player_id), a.season_team_id, now());
   afterWrite(c);
   return c.json({ ok: true });
 });

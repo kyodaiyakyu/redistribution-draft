@@ -1,5 +1,6 @@
 import { ROLES, roleOf } from '../role.js';
 import Lineup from './Lineup.jsx';
+import ProxyNominate from './ProxyNominate.jsx';
 import React, { useEffect, useState, useCallback } from 'react';
 import { api, setToken, getToken, posColor, fmtTime } from '../api.js';
 import { useDraft } from './useState.js';
@@ -49,6 +50,7 @@ export default function Play() {
       <div className={`card${myTurn ? ' myturn' : ''}`}><b>{active.label}</b> {active.current_round}巡目 / 手番: {state.teams.find((t) => t.id === active.current_team_id)?.name || (bidding ? '1位入札受付中' : '-')}
         {' '}/ 締切: {fmtTime(active.deadline_at)} {myTurn && <b className="ok"> ← あなたの番です</b>}
         {myTurn && <button style={{ marginLeft: 12 }} className="sub" onClick={() => run(() => api(`/api/sessions/${active.id}/finish`, { method: 'POST' }), '選択終了にしました')}>選択終了</button>}</div>
+      <ProxyNominate active={active} myId={myId} teams={state.teams} onDone={reload} />
       <div className="row"><input placeholder="選手名検索" value={q} onChange={(e) => setQ(e.target.value)} /><select value={posF} onChange={(e) => setPosF(e.target.value)}><option value="">全ポジション</option>{[...new Set(players.map((p) => p.position).filter(Boolean))].map((x) => <option key={x}>{x}</option>)}</select>
         <select value={roleF} onChange={(e) => setRoleF(e.target.value)}><option value="">役割:すべて</option>{ROLES.map((r) => <option key={r}>{r}</option>)}</select>
         <span>{pool.length}名中 {shown.length}名を年俸順に表示</span>{pool.length > limit && <button className="sub" onClick={() => setLimit(limit + 300)}>さらに表示</button>}</div>
