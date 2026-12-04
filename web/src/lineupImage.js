@@ -10,10 +10,13 @@ const textOn = (hex) => {
 };
 
 /**
- * data: { title, teamName, owner, color, bats:[{no,pos,name,team}], sps:[{label,name,team}], rps:[...], cl:{name,team}|null, footer }
+ * data: { title, teamName, owner, color, statLabel,
+ *   batHead:[...], spHead:[...], rpHead:[...],
+ *   bats:[{no,pos,name,team,stats:[...]}], sps:[{label,name,team,stats}], rps:[...], cl:{name,team,stats}|null, footer }
  */
 export function drawLineup(canvas, data) {
-  const W = 1080, PAD = 40, HEAD = 150, ROW = 62;
+  const W = 1700, PAD = 36, GAP = 28, HEAD = 150, ROW = 64, SC = 64; // SC: 成績1列の幅
+  const colW = (W - PAD * 2 - GAP) / 2;
   const leftH = 46 + data.bats.length * ROW;
   const rightH = 3 * 46 + (data.sps.length + data.rps.length + 1) * ROW + 3 * 10;
   const H = HEAD + 24 + Math.max(leftH, rightH) + 70;
@@ -22,64 +25,68 @@ export function drawLineup(canvas, data) {
   const color = data.color || '#1d5139';
 
   g.fillStyle = '#f5f6f8'; g.fillRect(0, 0, W, H);
-  // ヘッダ
   g.fillStyle = color; g.fillRect(0, 0, W, HEAD);
   g.fillStyle = textOn(color);
   g.textBaseline = 'middle';
   g.font = `600 26px ${FONT}`; g.fillText(data.title || '', PAD, 40);
   g.font = `700 58px ${FONT}`; g.fillText(data.teamName || '', PAD, 98);
-  if (data.owner) { g.font = `400 24px ${FONT}`; g.textAlign = 'right'; g.fillText(`オーナー: ${data.owner}`, W - PAD, 98); g.textAlign = 'left'; }
+  g.textAlign = 'right';
+  if (data.owner) { g.font = `400 24px ${FONT}`; g.fillText(`オーナー: ${data.owner}`, W - PAD, 98); }
+  if (data.statLabel) { g.font = `600 24px ${FONT}`; g.fillText(data.statLabel, W - PAD, 40); }
+  g.textAlign = 'left';
 
-  const colW = (W - PAD * 2 - 30) / 2;
-  const left = PAD, right = PAD + colW + 30;
+  const left = PAD, right = PAD + colW + GAP;
   const top = HEAD + 24;
-  const section = (x, y, label) => {
-    g.fillStyle = '#222'; g.fillRect(x, y, colW, 40);
-    g.fillStyle = '#fff'; g.font = `700 24px ${FONT}`; g.fillText(label, x + 14, y + 21);
+  const fit = (t, max, size, weight) => { // 幅に収まるまで文字を小さくする
+    let sz = size; g.font = `${weight} ${sz}px ${FONT}`;
+    while (g.measureText(t).width > max && sz > 12) { sz -= 1; g.font = `${weight} ${sz}px ${FONT}`; }
+    return sz;
   };
-  const row = (x, y, i, cells) => {
+  const section = (x, y, label, head) => {
+    g.fillStyle = '#222'; g.fillRect(x, y, colW, 40);
+    g.fillStyle = '#fff'; g.font = `700 22px ${FONT}`; g.textAlign = 'left'; g.fillText(label, x + 14, y + 21);
+    if (head?.length) {
+      g.font = `600 15px ${FONT}`; g.textAlign = 'center'; g.fillStyle = '#d8e3dc';
+      head.forEach((h, k) => g.fillText(h, x + colW - 8 - (head.length - k) * SC + SC / 2, y + 21));
+      g.textAlign = 'left';
+    }
+  };
+  const row = (x, y, i, o) => {
     g.fillStyle = i % 2 ? '#eef0f4' : '#fff'; g.fillRect(x, y, colW, ROW - 4);
     g.strokeStyle = '#d6d9e0'; g.strokeRect(x + 0.5, y + 0.5, colW - 1, ROW - 5);
-    cells.forEach((c) => {
-      g.fillStyle = c.fill || '#111'; g.font = `${c.weight || 500} ${c.size || 28}px ${FONT}`;
-      g.textAlign = c.align || 'left';
-      let t = c.text || '';
-      const max = c.max || 400;
-      while (g.measureText(t).width > max && t.length > 1) t = t.slice(0, -1);
-      g.fillText(t === c.text ? t : t + '…', x + c.x, y + (ROW - 4) / 2 + 1);
+    const cy = y + (ROW - 4) / 2;
+    g.textBaseline = 'middle';
+    if (o.no != null) { g.fillStyle = color; g.font = `700 30px ${FONT}`; g.textAlign = 'center'; g.fillText(String(o.no), x + 30, cy + 1); }
+    if (o.pos != null) { g.fillStyle = '#111'; g.font = `700 28px ${FONT}`; g.textAlign = 'center'; g.fillText(o.pos, x + 86, cy + 1); }
+    if (o.label) { g.fillStyle = '#666'; g.font = `400 20px ${FONT}`; g.textAlign = 'left'; g.fillText(o.label, x + 14, cy + 1); }
+    const nx = x + (o.no != null ? 130 : 100);
+    const ncols = o.stats?.length || 0;
+    const nameMax = x + colW - 8 - ncols * SC - 10 - nx;
+    g.textAlign = 'left';
+    g.fillStyle = o.name ? '#111' : '#999';
+    const nm = o.name || '（未設定）';
+    fit(nm, nameMax, 28, 700); g.fillText(nm, nx, cy - (o.team ? 8 : 0) + 1);
+    if (o.team) { g.fillStyle = '#666'; g.font = `400 16px ${FONT}`; g.fillText(o.team, nx, cy + 17); }
+    g.textAlign = 'center'; g.fillStyle = '#111';
+    (o.stats || []).forEach((v, k) => {
+      const cx = x + colW - 8 - (ncols - k) * SC + SC / 2;
+      fit(v || '', SC - 6, 21, 500); g.fillText(v || '', cx, cy + 1);
     });
     g.textAlign = 'left';
   };
 
-  // 打順
-  section(left, top, 'STARTING LINEUP　スタメン');
-  data.bats.forEach((b, i) => {
-    const y = top + 46 + i * ROW;
-    row(left, y, i, [
-      { text: String(b.no), x: 34, size: 30, weight: 700, align: 'center', fill: color === '#ffffff' ? '#111' : color },
-      { text: b.pos || '', x: 100, size: 28, weight: 700, align: 'center' },
-      { text: b.name || '（未設定）', x: 150, size: 30, weight: 700, max: colW - 150 - 120, fill: b.name ? '#111' : '#999' },
-      { text: b.team || '', x: colW - 14, size: 20, align: 'right', fill: '#666', max: 110 },
-    ]);
-  });
+  section(left, top, 'STARTING LINEUP　スタメン', data.batHead);
+  data.bats.forEach((b, i) => row(left, top + 46 + i * ROW, i, b));
 
-  // 投手陣
   let y = top;
-  const pitchers = (label, list) => {
-    section(right, y, label); y += 46;
-    list.forEach((p, i) => {
-      row(right, y, i, [
-        { text: p.label, x: 14, size: 20, fill: '#666', max: 90 },
-        { text: p.name || '（未設定）', x: 110, size: 28, weight: 700, max: colW - 110 - 120, fill: p.name ? '#111' : '#999' },
-        { text: p.team || '', x: colW - 14, size: 20, align: 'right', fill: '#666', max: 110 },
-      ]);
-      y += ROW;
-    });
+  const pitchers = (label, list, head) => {
+    section(right, y, label, head); y += 46;
+    list.forEach((p, i) => { row(right, y, i, p); y += ROW; });
     y += 10;
   };
-  pitchers('STARTERS　先発ローテーション', data.sps);
-  pitchers('RELIEVERS　中継ぎ', data.rps);
-  pitchers('CLOSER　抑え', [{ label: '抑え', name: data.cl?.name, team: data.cl?.team }]);
+  pitchers('STARTERS　先発ローテーション', data.sps, data.spHead);
+  pitchers('RELIEVERS　中継ぎ', data.rps, data.rpHead);
+  pitchers('CLOSER　抑え', [{ label: '抑え', name: data.cl?.name, team: data.cl?.team, stats: data.cl?.stats }], data.rpHead);
 
   g.fillStyle = '#666'; g.font = `400 20px ${FONT}`; g.textAlign = 'right';
   g.fillText(data.footer || '', W - PAD, H - 30);
