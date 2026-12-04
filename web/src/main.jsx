@@ -11,6 +11,9 @@ import Export from './pages/Export.jsx';
 import { rehearsalSeason, exitRehearsal } from './api.js';
 import './style.css';
 
+// iOS Safari で :active（押している間の色）を効かせる
+document.addEventListener('touchstart', () => {}, { passive: true });
+
 createRoot(document.getElementById('root')).render(
   <BrowserRouter>
     <header className="nav">
