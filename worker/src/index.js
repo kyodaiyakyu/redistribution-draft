@@ -21,7 +21,10 @@ async function sha256(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-const pinHash = (env, teamId, pin) => sha256(`${pin}:${teamId}:${env.PIN_SALT || 'kbs'}`);
+const pinHash = (env, teamId, pin) => {
+  if (!env.PIN_SALT) throw new AppError('サーバーにPIN_SALTが設定されていません。Cloudflareの変数とシークレットに PIN_SALT を追加してください');
+  return sha256(`${pin}:${teamId}:${env.PIN_SALT}`);
+};
 const now = () => Date.now();
 
 async function audit(db, actor, action, detail) {

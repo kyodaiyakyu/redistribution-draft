@@ -23,6 +23,14 @@ function Lottery({ sid, teams, run, A }) {
     {g.teams.map((t) => <button key={t} className="sub" onClick={() => run(async () => { await A(`/sessions/${sid}/bids/resolve`, { season_player_id: Number(pid), winner_team_id: t }); load(); }, `${g.name}は${tn(t)}が獲得`)}>{tn(t)}が当選</button>)}</div>))}</div>;
 }
 
+function PinCell({ team, run, A }) {
+  const [v, setV] = useState('');
+  const save = () => run(async () => { await A(`/teams/${team.id}`, { pin: v }, 'PUT'); setV(''); }, `${team.name}のPINを設定しました`);
+  return (<span className="row"><input type="password" inputMode="numeric" maxLength={8} placeholder="4〜8桁" size={8} value={v} onChange={(e) => setV(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && v.length >= 4 && save()} />
+    <button className="sub" disabled={v.length < 4} onClick={save}>設定</button>
+    <span className={team.has_pin ? 'ok' : 'err'}>{team.has_pin ? '設定済' : '未設定'}</span></span>);
+}
+
 function OrderEditor({ session, teams, run, A }) {
   const [open, setOpen] = useState(false);
   const [ids, setIds] = useState(session.order?.length ? session.order : teams.map((t) => t.id));
@@ -76,8 +84,8 @@ export default function Admin() {
       <div className="card"><h3>チーム（名前・PIN・Discord）</h3><table><thead><tr><th>#</th><th>名前</th><th>略称</th><th>色</th><th>担当</th><th>PIN再設定</th></tr></thead><tbody>
         {state.teams.map((t) => (<tr key={t.id}><td>{t.id}</td>
           {['name', 'short_name', 'color', 'owner_name'].map((f) => <td key={f}><input defaultValue={t[f] || ''} size={f === 'color' ? 8 : 14} onBlur={(e) => e.target.value !== (t[f] || '') && run(() => A(`/teams/${t.id}`, { [f]: e.target.value }, 'PUT'))} /></td>)}
-          <td><input placeholder={t.has_pin ? '設定済' : '未設定'} size={8} onKeyDown={(e) => e.key === 'Enter' && run(() => A(`/teams/${t.id}`, { pin: e.target.value }, 'PUT'), 'PINを設定しました')} /></td></tr>))}</tbody></table>
-        <small>PIN欄は4〜8桁の数字を入力して Enter</small></div>
+          <td><PinCell team={t} run={run} A={A} /></td></tr>))}</tbody></table>
+        <small>PIN欄に4〜8桁の数字を入れて「設定」を押します（設定済みのPINは表示されません）。</small></div>
 
       <div className="card"><h3>セッション進行</h3>{state.sessions.map((s) => (<div key={s.id} className="row" style={{ marginBottom: 8 }}>
         <b>{s.label}</b><span className="badge">{s.status}</span>
