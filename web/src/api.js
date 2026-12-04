@@ -31,6 +31,6 @@ export const fmtTime = (ms) => ms ? new Date(ms).toLocaleString('ja-JP', { timeZ
 // 元球団の色（塗りつぶし・文字）。ファーム球団は色なし
 export const NPB_COLORS = {
   g: ['#F97709', '#000'], t: ['#FFE201', '#000'], c: ['#FF0000', '#000'], d: ['#002569', '#fff'], yb: ['#0091E1', '#000'], s: ['#98C145', '#000'],
-  h: ['#FCC700', '#000'], bs: ['#A47B01', '#000'], f: ['#01609A', '#fff'], m: ['#F2E329', '#000'], l: ['#051E46', '#fff'], e: ['#870010', '#fff'],
+  h: ['#FCC700', '#000'], bs: ['#A47B01', '#000'], f: ['#01609A', '#fff'], m: ['#000000', '#fff'], l: ['#051E46', '#fff'], e: ['#870010', '#fff'],
 };
 export const npbStyle = (code) => (NPB_COLORS[code] ? { background: NPB_COLORS[code][0], color: NPB_COLORS[code][1] } : {});
