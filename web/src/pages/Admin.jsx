@@ -129,7 +129,7 @@ function TurnPanel({ s, state, players, run, A }) {
   const [min, setMin] = useState(60); const [tid, setTid] = useState('');
   const teamName = (id) => state.teams.find((t) => t.id === id)?.name || '-';
   const avail = players.filter((p) => !p.drafted_by && p.pool === s.pool && p.roster_class === s.roster_class && p.status === 'active');
-  return (<div className="card" style={s.status === 'active' ? { borderColor: '#1a73e8' } : {}}>
+  return (<div className="card" style={s.status === 'active' ? { borderColor: '#1d5139' } : {}}>
     <div className="row"><b>{s.label}</b><span className="badge">{STATUS_JA[s.status] || s.status}</span>
       {s.status === 'pending' && <button onClick={() => confirm(`${s.label}を開始しますか？`) && run(() => A(`/sessions/${s.id}/start`, {}), '開始しました')}>開始</button>}
       {s.status === 'completed' && <span>全指名が終了しました</span>}</div>

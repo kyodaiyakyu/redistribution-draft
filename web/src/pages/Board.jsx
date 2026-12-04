@@ -23,12 +23,12 @@ export default function Board() {
         ))}
       </div>
       <div className="card">
-        状態: <span className="badge">{cur.status}</span>
+        状態: <span className="badge">{({ pending: '未開始', active: '進行中', bidding: '入札受付中', paused: '一時停止中', completed: '終了' })[cur.status] || cur.status}</span>
         {cur.status === 'active' && <> / {cur.current_round}巡目 / 手番: <b>{teamById[cur.current_team_id]?.name}</b> / 締切: {fmtTime(cur.deadline_at)}</>}
       </div>
       <div className="scroll">
         <table>
-          <thead><tr><th>巡</th>{order.map((id) => <th key={id} style={{ background: teamById[id]?.color || '#1a73e8' }}>{teamById[id]?.name}</th>)}</tr></thead>
+          <thead><tr><th>巡</th>{order.map((id) => <th key={id} style={{ background: teamById[id]?.color || '#1d5139' }}>{teamById[id]?.name}</th>)}</tr></thead>
           <tbody>
             {Array.from({ length: rounds }, (_, i) => i + 1).map((r) => (
               <tr key={r}><td>{r}</td>

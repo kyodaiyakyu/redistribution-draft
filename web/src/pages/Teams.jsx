@@ -55,7 +55,7 @@ export default function Teams() {
       <thead><tr><th>チーム</th><th>支配下</th><th>残り枠</th><th>育成</th><th>①年俸合計</th><th>キャップ残</th>
         <th>投手</th><th>(先発</th><th>中継ぎ</th><th>抑え)</th><th>捕手</th><th>内野手</th><th>外野手</th></tr></thead>
       <tbody>{teams.map((t) => { const x = summary(t.id); const left = season.salary_cap - x.used; return (
-        <tr key={t.id} style={t.id === sel ? { outline: '2px solid #1a73e8' } : {}}>
+        <tr key={t.id} style={t.id === sel ? { outline: '2px solid #1d5139' } : {}}>
           <td><a href="#" onClick={(e) => { e.preventDefault(); setSel(t.id === sel ? null : t.id); }} style={{ fontWeight: 'bold', color: t.color || undefined }}>{t.name}</a></td>
           <td>{x.shihaka}/{season.shihaka_limit}</td><td>{season.shihaka_limit - x.shihaka}</td><td>{x.ikusei}</td>
           <td style={{ textAlign: 'right' }}>{x.used.toLocaleString()}</td>

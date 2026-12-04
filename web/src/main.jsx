@@ -14,7 +14,7 @@ import './style.css';
 createRoot(document.getElementById('root')).render(
   <BrowserRouter>
     <header className="nav">
-      <b>KBS再分配ドラフト</b>
+      <b><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff"/><path d="M5.2 4.6c3.2 2.6 3.2 12.2 0 14.8M18.8 4.6c-3.2 2.6-3.2 12.2 0 14.8" fill="none" stroke="#c2272d" strokeWidth="1.6" strokeLinecap="round" strokeDasharray="1.6 2.2"/></svg>KBS再分配ドラフト</b>
       <NavLink to="/">指名表</NavLink>
       <NavLink to="/players">選手一覧</NavLink>
       <NavLink to="/teams">チーム構成</NavLink>

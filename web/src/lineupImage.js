@@ -19,7 +19,7 @@ export function drawLineup(canvas, data) {
   const H = HEAD + 24 + Math.max(leftH, rightH) + 70;
   canvas.width = W; canvas.height = H;
   const g = canvas.getContext('2d');
-  const color = data.color || '#1a73e8';
+  const color = data.color || '#1d5139';
 
   g.fillStyle = '#f5f6f8'; g.fillRect(0, 0, W, H);
   // ヘッダ
