@@ -27,3 +27,10 @@ export const POS_COLOR = { 捕手: '#8ed4f7', 内野手: '#fbf0b4', 外野手: '
 export const RELIEF_COLOR = '#f9c6e0';
 export const posColor = (p = '', role = '') => (p.includes('投手') && (role === '中継ぎ' || role === '抑え') ? RELIEF_COLOR : Object.entries(POS_COLOR).find(([k]) => p.includes(k))?.[1] || '#fff');
 export const fmtTime = (ms) => ms ? new Date(ms).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
+
+// 元球団の色（塗りつぶし・文字）。ファーム球団は色なし
+export const NPB_COLORS = {
+  g: ['#F97709', '#000'], t: ['#FFE201', '#000'], c: ['#FF0000', '#000'], d: ['#002569', '#fff'], yb: ['#0091E1', '#000'], s: ['#98C145', '#000'],
+  h: ['#FCC700', '#000'], bs: ['#A47B01', '#000'], f: ['#01609A', '#fff'], m: ['#F2E329', '#fff'], l: ['#051E46', '#fff'], e: ['#870010', '#fff'],
+};
+export const npbStyle = (code) => (NPB_COLORS[code] ? { background: NPB_COLORS[code][0], color: NPB_COLORS[code][1] } : {});

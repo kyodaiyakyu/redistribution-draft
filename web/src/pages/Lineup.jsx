@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, posColor } from '../api.js';
+import { api, posColor, npbStyle } from '../api.js';
 import { useDraft } from './useState.js';
 import { roleOf } from '../role.js';
 import { drawLineup, canvasToBlob } from '../lineupImage.js';
@@ -66,12 +66,12 @@ export default function Lineup() {
     .map((p) => <option key={p.id} value={p.id}>{p.name}（{p.position}{p.role ? `/${p.role}` : ''} {p.salary}万）</option>);
   const picker = (slot, list, withPos) => {
     const v = draft[slot] || {}; const p = v.id && byId[v.id];
-    if (!editable) return (<>{withPos && <td>{v.pos || ''}</td>}<td style={p ? { background: posColor(p.position, roleOf(stats, p.player_id)) } : {}}>{p ? p.name : ''}</td><td>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td><td style={{ textAlign: 'right' }}>{p ? p.salary : ''}</td></>);
+    if (!editable) return (<>{withPos && <td>{v.pos || ''}</td>}<td style={p ? { background: posColor(p.position, roleOf(stats, p.player_id)) } : {}}>{p ? p.name : ''}</td><td style={p ? npbStyle(p.npb_team_code) : {}}>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td><td style={{ textAlign: 'right' }}>{p ? p.salary : ''}</td></>);
     return (<>{withPos && <td><select value={v.pos || ''} onChange={(e) => set(slot, { pos: e.target.value })}><option value="">-</option>
       {POS.filter((x) => x === v.pos || !usedPos(slot).has(x)).map((x) => <option key={x}>{x}</option>)}</select></td>}
       <td><select value={v.id || ''} onChange={(e) => (e.target.value ? set(slot, { id: Number(e.target.value) }) : clear(slot))}><option value="">（未選択）</option>{opts(list, slot)}</select>
         {withPos && fitWarn(slot) && <span style={{ color: '#c60', marginLeft: 6 }}>{fitWarn(slot)}</span>}</td>
-      <td>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td><td style={{ textAlign: 'right' }}>{p ? p.salary : ''}</td></>);
+      <td style={p ? npbStyle(p.npb_team_code) : {}}>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td><td style={{ textAlign: 'right' }}>{p ? p.salary : ''}</td></>);
   };
   const table = (title, slots, list, withPos, labelOf) => (<div className="card"><h3>{title}</h3><table>
     <thead><tr><th></th>{withPos && <th>守備</th>}<th>選手</th><th>元球団</th><th>年俸(万)</th></tr></thead>

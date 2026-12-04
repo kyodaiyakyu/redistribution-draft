@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { api, posColor } from '../api.js';
+import { api, posColor, npbStyle } from '../api.js';
 import { ROLES, roleOf } from '../role.js';
 
 const TEAMS = { g: '巨人', t: '阪神', yb: 'DeNA', c: '広島', d: '中日', s: 'ヤクルト', h: 'ソフトバンク', f: '日本ハム', e: '楽天', l: '西武', m: 'ロッテ', bs: 'オリックス', v: 'ハヤテ', a: 'オイシックス' };
@@ -76,7 +76,7 @@ export default function Players() {
       {th('name', '選手')}<th>元球団</th><th>区分</th><th>守備</th>{tab === 'pitcher' && th('role', '役割(推定)')}{th('salary', '年俸(万)')}<th>状態</th><th>指名</th>
       {cols.map((c) => th(c, c))}</tr></thead>
       <tbody>{rows.map((p) => { const s = stats[`${p.player_id}|${level}|${kind}`]; return (<tr key={p.id}>
-        <td style={pc(p)}>{p.name}</td><td style={pc(p)}>{TEAMS[p.npb_team_code] || p.npb_team_code || ''}</td><td style={pc(p)}>{p.pool === 'newcomer' ? '新加入' : '再分配'}/{p.roster_class === 'ikusei' ? '育成' : '支配下'}</td>
+        <td style={pc(p)}>{p.name}</td><td style={npbStyle(p.npb_team_code)}>{TEAMS[p.npb_team_code] || p.npb_team_code || ''}</td><td style={pc(p)}>{p.pool === 'newcomer' ? '新加入' : '再分配'}/{p.roster_class === 'ikusei' ? '育成' : '支配下'}</td>
         <td style={pc(p)}>{p.position}</td>{tab === 'pitcher' && <td>{roleOf(stats, p.player_id)}</td>}<td>{p.salary}</td><td>{STATUS[p.status] || p.status}</td><td>{p.drafted_by ? '済' : ''}</td>
         {cols.map((c) => <td key={c} style={{ textAlign: 'right' }}>{s?.[c] ?? ''}</td>)}</tr>); })}</tbody></table></div>
   </>);
