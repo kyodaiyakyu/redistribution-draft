@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, posColor, npbStyle } from '../api.js';
 import { useDraft } from './useState.js';
 import { roleOf } from '../role.js';
@@ -27,6 +27,9 @@ export default function Lineup({ mode = 'view' }) {
   const [draft, setDraft] = useState({}); // slot -> {id, pos}
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState('');
+  const [failed, setFailed] = useState(false);
+  const dirtyRef = useRef(false);
+  dirtyRef.current = dirty;
   const [img, setImg] = useState(null); // {url, blob, name}
   const year = state?.season?.year;
   const years = year ? statYears(year) : [];
@@ -48,10 +51,12 @@ export default function Lineup({ mode = 'view' }) {
   const byId = useMemo(() => Object.fromEntries(players.map((p) => [p.id, p])), [players]);
 
   // 保存済みの内容を編集用に読み込む（チームを切り替えた時・保存後）
+  // 編集中（未保存）の内容は、再読み込みで上書きしない
   useEffect(() => {
+    if (dirtyRef.current) return;
     const d = {};
     rows.filter((r) => r.season_team_id === teamId).forEach((r) => { d[r.slot] = { id: r.season_player_id, pos: r.pos || '' }; });
-    setDraft(d); setDirty(false);
+    setDraft(d);
   }, [rows, teamId]);
 
   if (!state || !state.season || (editMode && myId == null)) return <p>読み込み中…</p>;
@@ -66,8 +71,13 @@ export default function Lineup({ mode = 'view' }) {
     try {
       const items = Object.entries(draft).filter(([, v]) => v.id).map(([slot, v]) => ({ slot, season_player_id: v.id, pos: v.pos || null }));
       await api('/api/lineup', { method: 'PUT', body: { items } });
-      setMsg('保存しました'); await loadLineups();
-    } catch (e) { setMsg(e.message); }
+      // 保存できたことを確認してから、画面の内容を保存済みとして扱う
+      const saved = await api('/api/lineups');
+      const mine = saved.filter((r) => r.season_team_id === teamId).length;
+      if (mine !== items.length) throw new Error(`保存を確認できませんでした（送信${items.length}件・保存${mine}件）。もう一度保存してください`);
+      dirtyRef.current = false; setDirty(false); setRows(saved);
+      setFailed(false); setMsg(`保存しました（${items.length}枠）`);
+    } catch (e) { setFailed(true); setMsg(`保存できませんでした: ${e.message}`); }
   };
   const fitWarn = (slot) => { const v = draft[slot]; const p = v?.id && byId[v.id]; return p && v.pos && FIT[v.pos] && p.position !== FIT[v.pos] ? '適性外' : ''; };
 
@@ -119,7 +129,7 @@ export default function Lineup({ mode = 'view' }) {
       {editable && <><button disabled={!dirty} onClick={save}>保存</button>{dirty && <span className="err">未保存の変更があります</span>}</>}
       {!editMode && <button className="sub" disabled={!used.size} onClick={makeImage}>画像にする</button>}
       <select value={statKey} onChange={(e) => setStatKey(e.target.value)} title="表示する成績">{years.map((y) => <option key={y.key} value={y.key}>{y.label}</option>)}</select>
-      {msg && <span>{msg}</span>}</div>
+      {msg && <span className={failed ? 'err' : 'ok'} style={failed ? { fontWeight: 700 } : {}}>{msg}</span>}</div>
     {Object.keys(dispStats).length === 0 && <p style={{ fontSize: 13, color: '#b3261e' }}>{statKey === 'now' ? `${statYear}年のシーズン成績はまだ取り込まれていません。` : `${statYear}年の成績が未取込です（管理画面の「成績データ取込」）。`}</p>}
     {img && (<div className="card"><div className="row"><a href={img.url} download={img.name}><button>画像を保存</button></a>{canShare && <button onClick={share}>共有（LINE・Discordなど）</button>}<button className="sub" onClick={() => setImg(null)}>閉じる</button></div>
       <p style={{ fontSize: 12 }}>スマホでは、画像を長押しして保存もできます。</p><img src={img.url} alt="スタメン画像" style={{ maxWidth: '100%', width: 540 }} /></div>)}
