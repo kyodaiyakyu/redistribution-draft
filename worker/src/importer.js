@@ -106,13 +106,21 @@ export async function commitPlayerImport(db, seasonId, rawRows) {
   for (const r of preview.rows) {
     if (!r.player_id) continue;
     stmts.push(db.prepare(`UPDATE players SET name = ?, npb_id = COALESCE(?, npb_id), name_kana = COALESCE(?, name_kana),
-      birth_date = COALESCE(?, birth_date), throws = COALESCE(?, throws), bats = COALESCE(?, bats) WHERE id = ?`)
-      .bind(r.name, r.npb_id, r.name_kana, r.birth_date, r.throws, r.bats, r.player_id));
+      birth_date = COALESCE(?, birth_date), throws = COALESCE(?, throws), bats = COALESCE(?, bats)
+      WHERE id = ? AND (name IS NOT ? OR npb_id IS NOT COALESCE(?, npb_id) OR name_kana IS NOT COALESCE(?, name_kana)
+        OR birth_date IS NOT COALESCE(?, birth_date) OR throws IS NOT COALESCE(?, throws) OR bats IS NOT COALESCE(?, bats))`)
+      .bind(r.name, r.npb_id, r.name_kana, r.birth_date, r.throws, r.bats, r.player_id,
+        r.name, r.npb_id, r.name_kana, r.birth_date, r.throws, r.bats));
     stmts.push(db.prepare(`INSERT INTO season_players (season_id, player_id, pool, roster_class, npb_team_code, status, position, pitcher_role, salary, newcomer_type, uniform_no, note)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(season_id, player_id) DO UPDATE SET pool = excluded.pool, roster_class = excluded.roster_class, npb_team_code = excluded.npb_team_code,
         status = excluded.status, position = excluded.position, pitcher_role = COALESCE(excluded.pitcher_role, season_players.pitcher_role),
-        salary = excluded.salary, newcomer_type = excluded.newcomer_type, uniform_no = excluded.uniform_no, note = excluded.note`)
+        salary = excluded.salary, newcomer_type = excluded.newcomer_type, uniform_no = excluded.uniform_no, note = excluded.note
+      WHERE season_players.pool IS NOT excluded.pool OR season_players.roster_class IS NOT excluded.roster_class
+        OR season_players.npb_team_code IS NOT excluded.npb_team_code OR season_players.status IS NOT excluded.status
+        OR season_players.position IS NOT excluded.position OR season_players.pitcher_role IS NOT COALESCE(excluded.pitcher_role, season_players.pitcher_role)
+        OR season_players.salary IS NOT excluded.salary OR season_players.newcomer_type IS NOT excluded.newcomer_type
+        OR season_players.uniform_no IS NOT excluded.uniform_no OR season_players.note IS NOT excluded.note`)
       .bind(seasonId, r.player_id, r.pool, r.roster_class, r.npb_team_code, r.status, r.position, r.pitcher_role, r.salary, r.newcomer_type, r.uniform_no, r.note));
   }
   for (let i = 0; i < stmts.length; i += 80) await db.batch(stmts.slice(i, i + 80));
@@ -133,16 +141,24 @@ export async function importStats(db, seasonId, year, rows) {
     byNameTeam.set(`${n}|${p.npb_team_code}`, p.id);
     byName.set(n, byName.has(n) ? null : p.id); // 同名は曖昧として null
   }
+  // 既に同じ内容が入っている行は書き込まない（D1の書き込み行数の節約。読み取りは書き込みより安い）
+  const { results: cur } = await db.prepare('SELECT player_id, level, kind, team_code, data_json FROM player_stats WHERE year = ?').bind(year).all();
+  const existing = new Map(cur.map(x => [`${x.player_id}|${x.level}|${x.kind}`, x]));
   const unmatched = [];
   const stmts = [];
+  let unchanged = 0;
   for (const r of rows) {
     const n = normalizeName(r.name);
     const pid = (r.npb_id && byNpb.get(r.npb_id)) || byNameTeam.get(`${n}|${r.team_code}`) || byName.get(n);
     if (!pid) { unmatched.push(`${r.name}（${r.team_code}）`); continue; }
+    const json = JSON.stringify(r.data || {});
+    const old = existing.get(`${pid}|${r.level}|${r.kind}`);
+    if (old && old.data_json === json && (old.team_code ?? null) === (r.team_code ?? null)) { unchanged++; continue; }
+    existing.set(`${pid}|${r.level}|${r.kind}`, { data_json: json, team_code: r.team_code ?? null });
     stmts.push(db.prepare(`INSERT INTO player_stats (player_id, year, level, kind, team_code, data_json) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(player_id, year, level, kind) DO UPDATE SET team_code = excluded.team_code, data_json = excluded.data_json`)
-      .bind(pid, year, r.level, r.kind, r.team_code, JSON.stringify(r.data || {})));
+      .bind(pid, year, r.level, r.kind, r.team_code, json));
   }
   for (let i = 0; i < stmts.length; i += 80) await db.batch(stmts.slice(i, i + 80));
-  return { imported: stmts.length, unmatched };
+  return { imported: stmts.length, unchanged, unmatched };
 }

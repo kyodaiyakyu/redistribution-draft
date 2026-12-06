@@ -70,13 +70,13 @@ function StatsImport({ season, run, A }) {
     const f = e.target.files[0]; if (!f) return;
     try {
       const j = JSON.parse(await f.text());
-      const rows = j.rows || []; let imported = 0; const unmatched = [];
+      const rows = j.rows || []; let imported = 0, unchanged = 0; const unmatched = [];
       for (let i = 0; i < rows.length; i += 400) {
         setInfo(`取込中… ${i}/${rows.length}`);
         const r = await A('/import/stats', { season_id: season.id, year: j.year, rows: rows.slice(i, i + 400) });
-        imported += r.imported; unmatched.push(...r.unmatched);
+        imported += r.imported; unchanged += r.unchanged || 0; unmatched.push(...r.unmatched);
       }
-      setInfo(`${j.year}年: ${imported}件を取り込みました。照合できなかった選手 ${unmatched.length}件（成績のみの選手や表記違い）。${unmatched.slice(0, 15).join('、')}${unmatched.length > 15 ? ' ほか' : ''}`);
+      setInfo(`${j.year}年: ${imported}件を更新しました（変更なし${unchanged}件）。照合できなかった選手 ${unmatched.length}件（成績のみの選手や表記違い）。${unmatched.slice(0, 15).join('、')}${unmatched.length > 15 ? ' ほか' : ''}`);
     } catch (err) { setInfo(err.message); }
   };
   return (<div className="card"><h3>成績データ取込（stats_import.json）</h3>
