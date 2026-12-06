@@ -49,9 +49,9 @@ const TITLE = { turn: '手番のお知らせ', remind: '締切が近づいてい
 export async function pushPending(env, nowMs = Date.now(), limit = 3) {
   const db = env.DB;
   const { results } = await db.prepare(`SELECT id, kind, payload FROM notification_logs
-    WHERE kind IN ('turn', 'remind') AND status != 'skipped' AND send_after <= ? AND send_after >= ?
+    WHERE kind IN ('turn', 'remind') AND send_after >= ? AND send_after <= ? AND status != 'skipped'
       AND json_extract(payload, '$.teamId') IS NOT NULL AND json_extract(payload, '$.pushed') IS NULL
-    ORDER BY id LIMIT ?`).bind(new Date(nowMs).toISOString(), new Date(nowMs - 30 * 60000).toISOString(), limit).all();
+    ORDER BY id LIMIT ?`).bind(new Date(nowMs - 30 * 60000).toISOString(), new Date(nowMs).toISOString(), limit).all();
   let n = 0;
   for (const r of results) {
     // 二重送信を避けるため、送る前に「送信済み」の印を付ける

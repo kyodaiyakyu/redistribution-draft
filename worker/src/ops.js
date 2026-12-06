@@ -5,6 +5,17 @@ async function ensureKv(db) {
   await db.prepare(`CREATE TABLE IF NOT EXISTS app_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL)`).run();
   ready = true;
 }
+
+// 通知の記録の表のインデックス（本番で移行が未適用でも、初回のCronで自動作成する）
+let idxReady = false;
+export async function ensureNotificationIndexes(db) {
+  if (idxReady) return;
+  await db.batch([
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_notif_status_time ON notification_logs(status, send_after)`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_notif_kind_time ON notification_logs(kind, send_after)`),
+  ]);
+  idxReady = true;
+}
 export async function kvGet(db, key) {
   await ensureKv(db);
   const r = await db.prepare('SELECT value FROM app_kv WHERE key = ?').bind(key).first();

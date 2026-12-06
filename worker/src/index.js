@@ -7,7 +7,7 @@ import {
 import { computeDeadline, normalizeName } from './logic.js';
 import { flushNotifications, queueNotification } from './notify.js';
 import { getVapid, endpointAllowed, fromB64u, sendPushToTeam, pushPending } from './push.js';
-import { lastHeartbeat, saveHeartbeat, getHealth, CRON_STALE_MS } from './ops.js';
+import { lastHeartbeat, saveHeartbeat, getHealth, CRON_STALE_MS, ensureNotificationIndexes } from './ops.js';
 import { previewPlayerImport, commitPlayerImport, importStats } from './importer.js';
 
 const app = new Hono();
@@ -776,6 +776,7 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
       const t = Date.now();
+      try { await ensureNotificationIndexes(env.DB); } catch (e) { console.error('index ensure error', e); }
       // 前回の実行から間が空いていたら（進行中のセッションがあるときだけ）Discordに知らせる
       try {
         const prev = await lastHeartbeat(env.DB);
