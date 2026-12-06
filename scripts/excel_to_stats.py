@@ -25,7 +25,13 @@ TEAM = {"G": "g", "T": "t", "DB": "yb", "C": "c", "D": "d", "S": "s", "H": "h", 
 
 
 def clean_name(n):
+    """合算の判定に使う名前（頭文字つきのまま。同じ姓の別人を混ぜないため）"""
     return re.sub(r"[\s　]+", " ", str(n).strip())
+
+
+def out_name(n):
+    """出力する名前。外国人選手の頭文字（「Ａ・カナリオ」「B・ダルベック」）は外す。NPB公式の登録名は頭文字なし"""
+    return re.sub(r"^[A-Za-zＡ-Ｚａ-ｚ]・", "", n)
 
 
 def num(v):
@@ -117,7 +123,7 @@ def build_batters(wb):
         if main not in TEAM:
             problems.append(f"打者 {name}: 未知の球団略号 {main}")
             continue
-        rows.append({"name": name, "team_code": TEAM[main], "level": "first", "kind": "batting", "data": d})
+        rows.append({"name": out_name(name), "team_code": TEAM[main], "level": "first", "kind": "batting", "data": d})
         if len(parts) > 1:
             merged.append(f"{name}（{'+'.join(teams)}）打席{int(agg['PA'])} 打率{d['打率']}")
     return rows, merged, problems
@@ -173,7 +179,7 @@ def build_pitchers(wb):
         if main not in TEAM:
             problems.append(f"投手 {name}: 未知の球団略号 {main}")
             continue
-        rows.append({"name": name, "team_code": TEAM[main], "level": "first", "kind": "pitching", "data": d})
+        rows.append({"name": out_name(name), "team_code": TEAM[main], "level": "first", "kind": "pitching", "data": d})
         if len(parts) > 1:
             merged.append(f"{name}（{'+'.join(teams)}）投球回{d['投球回']} 防御率{d['防御率']}")
     return rows, merged, problems
@@ -189,11 +195,18 @@ def main():
     b, bm, bp = build_batters(wb)
     p, pm, pp = build_pitchers(wb)
     rows = b + p
+    seen = {}
+    extra = []
+    for r in rows:
+        k = (r["name"], r["kind"], r["team_code"])
+        if k in seen:
+            extra.append(f"{r['name']}（{r['team_code']}）: 頭文字を外すと同じ名前・同じ球団の選手が2人になります。取込側でどちらかに混ざる可能性があります")
+        seen[k] = 1
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump({"year": a.year, "rows": rows}, f, ensure_ascii=False)
     print(f"打者 {len(b)}名 / 投手 {len(p)}名 → {a.out}")
     print("移籍で合算した選手:", *(bm + pm), sep="\n  ")
-    for x in bp + pp:
+    for x in bp + pp + extra:
         print("要確認:", x)
     if bp + pp:
         sys.exit(1)
