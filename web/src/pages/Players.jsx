@@ -8,7 +8,7 @@ const STATUS = { active: '現役', mlb: 'MLB', retired: '引退', other: 'その
 // 標準の表示項目
 const BAT = ['試合', '打席', '打数', '安打', '本塁打', '打点', '盗塁', '四球', '三振', '打率', '出塁率', '長打率'];
 const PIT = ['登板', '勝利', '敗北', 'セーブ', 'ホールド', '投球回', '三振', '四球', '自責点', '防御率'];
-// 選べる項目の一覧（この順に並ぶ）。データに無い項目は選択肢に出さない。OPSは出塁率+長打率から計算
+// 選べる項目の一覧（この順に並ぶ）。取込データにこの一覧にない項目があれば、その後ろに足す。OPSは出塁率+長打率から計算
 const BAT_ALL = ['試合', '打席', '打数', '得点', '安打', '二塁打', '三塁打', '本塁打', '塁打', '打点', '盗塁', '盗塁刺', '犠打', '犠飛', '四球', '故意四', '死球', '三振', '併殺打', '打率', '出塁率', '長打率', 'OPS', 'wOBA', 'wRC+', 'WAR'];
 const PIT_ALL = ['登板', '先発', '勝利', '敗北', 'セーブ', 'ホールド', '完投', '完封', '投球回', '打者', '安打', '本塁打', '四球', '故意四', '死球', '三振', '暴投', 'ボーク', '失点', '自責点', '防御率', '勝率', 'FIP', 'xFIP', 'WAR'];
 const loadCols = (kind) => { try { const v = JSON.parse(localStorage.getItem(`kbs_player_cols_${kind}`) || 'null'); return Array.isArray(v) ? v : null; } catch { return null; } };
@@ -59,12 +59,12 @@ export default function Players() {
   const avail = useMemo(() => {
     const present = new Set();
     for (const [k, d] of Object.entries(stats)) if (k.endsWith(`|${kind}`) && d) Object.keys(d).forEach((x) => present.add(x));
-    const base = (tab === 'pitcher' ? PIT_ALL : BAT_ALL).filter((c) => (c === 'OPS' ? present.has('出塁率') && present.has('長打率') : present.has(c)));
+    const base = tab === 'pitcher' ? PIT_ALL : BAT_ALL; // 一覧の項目はすべて選べる（データが無い項目は空欄）
     const known = new Set([...BAT_ALL, ...PIT_ALL]);
     const extra = [...present].filter((c) => !known.has(c));
     return [...base, ...extra];
   }, [stats, kind, tab]);
-  const cols = (pick[kind] || std).filter((c) => avail.includes(c) || !Object.keys(stats).length);
+  const cols = (pick[kind] || std).filter((c) => avail.includes(c));
   const setCols = (v) => { setPick((p) => ({ ...p, [kind]: v })); saveCols(kind, v); };
   const toggle = (c) => { const cur = pick[kind] || std; setCols(avail.filter((x) => (x === c ? !cur.includes(x) : cur.includes(x)))); };
   const rows = useMemo(() => {
@@ -117,7 +117,7 @@ export default function Players() {
         <button className="sub" onClick={() => setPanel(false)}>閉じる</button>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px' }}>
-        {avail.length ? avail.map((c) => (<label key={c} style={{ whiteSpace: 'nowrap' }}><input type="checkbox" checked={cols.includes(c)} onChange={() => toggle(c)} /> {c}</label>)) : <span>成績データが未取込のため、選べる項目がありません。</span>}
+        {avail.map((c) => (<label key={c} style={{ whiteSpace: 'nowrap' }}><input type="checkbox" checked={cols.includes(c)} onChange={() => toggle(c)} /> {c}</label>))}
       </div>
       <p style={{ margin: '8px 0 0', fontSize: 12, color: '#666' }}>この端末に保存されます。投手と野手で別々に選べます。</p>
     </div>)}
