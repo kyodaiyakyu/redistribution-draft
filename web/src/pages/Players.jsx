@@ -9,15 +9,22 @@ const STATUS = { active: '現役', mlb: 'MLB', retired: '引退', other: 'その
 const BAT = ['試合', '打席', '打数', '安打', '本塁打', '打点', '盗塁', '四球', '三振', '打率', '出塁率', '長打率'];
 const PIT = ['登板', '勝利', '敗北', 'セーブ', 'ホールド', '投球回', '三振', '四球', '自責点', '防御率'];
 // 選べる項目の一覧（この順に並ぶ）。取込データにこの一覧にない項目があれば、その後ろに足す。OPSは出塁率+長打率から計算
-const BAT_ALL = ['試合', '打席', '打数', '得点', '安打', '二塁打', '三塁打', '本塁打', '塁打', '打点', '盗塁', '盗塁刺', '犠打', '犠飛', '四球', '故意四', '死球', '三振', '併殺打', '打率', '出塁率', '長打率', 'OPS',
-  'BB%', 'K%', 'BB/K', 'ISO', 'BABIP', 'Spd', 'wOBA', 'wRC', 'wRAA', 'wRC+', 'UBR', 'wSB', 'WAR', 'Batting', 'Base Running', 'Fielding', 'Positional', 'Offense', 'Defense', 'Replacement', 'RAR',
-  'O-Swing%', 'Z-Swing%', 'Swing%', 'O-Contact%', 'Z-Contact%', 'Contact%', 'Zone%', 'F-Strike%', 'Whiff%', 'Put Away%', 'SwStr%', 'CStr%', 'CSW%',
-  'wFA', 'wFT', 'wSL', 'wCT', 'wCB', 'wCH', 'wSF', 'wSI', 'wSP', 'wFA/C', 'wFT/C', 'wSL/C', 'wCT/C', 'wCB/C', 'wCH/C', 'wSF/C', 'wSI/C', 'wSP/C',
-  'Inn', 'ARM', 'DPR', 'RngR', 'rSB', 'rBlk', 'ErrR', 'UZR', '1000', '1200'];
-const PIT_ALL = ['登板', '先発', '勝利', '敗北', 'セーブ', 'ホールド', '完投', '完封', '投球回', '打者', '安打', '本塁打', '四球', '故意四', '死球', '三振', '暴投', 'ボーク', '失点', '自責点', '防御率', '勝率',
-  '被打率', 'WHIP', 'K%', 'BB%', 'K-BB%', 'HR%', 'LOB%', 'DER', 'FIP', 'xFIP', 'tRA', 'RA', 'R-F', 'RA-', 'FIP-', 'xFIP-', 'WAR', 'WAR v1', 'SP IP', 'RP IP', 'SP RAR', 'RP RAR',
-  'GB/FB', 'LD%', 'GB%', 'FB%', 'IFFB%', 'HR/FB', 'RS', 'RS/9', 'Strikes', 'Balls', 'Pitches', 'Pull%', 'Cent%', 'Oppo%', 'Soft%', 'Mid%', 'Hard%',
-  'FA%', 'FT%', 'SL%', 'CT%', 'CB%', 'CH%', 'SF%', 'SI%', 'SP%', 'XX%', 'FAv', 'FTv', 'SLv', 'CTv', 'CBv', 'CHv', 'SFv', 'SIv', 'SPv', 'XXv'];
+const BAT_GROUPS = [
+  ['基本', ['試合', '打席', '打数', '得点', '安打', '二塁打', '三塁打', '本塁打', '塁打', '打点', '盗塁', '盗塁刺', '犠打', '犠飛', '四球', '故意四', '死球', '三振', '併殺打']],
+  ['打率・出塁', ['打率', '出塁率', '長打率', 'OPS', 'BB%', 'K%', 'BB/K', 'ISO', 'BABIP', 'Spd']],
+  ['総合指標・WAR', ['wOBA', 'wRC', 'wRAA', 'wRC+', 'UBR', 'wSB', 'WAR', 'Batting', 'Base Running', 'Fielding', 'Positional', 'Offense', 'Defense', 'Replacement', 'RAR']],
+  ['選球眼・コンタクト', ['O-Swing%', 'Z-Swing%', 'Swing%', 'O-Contact%', 'Z-Contact%', 'Contact%', 'Zone%', 'F-Strike%', 'Whiff%', 'Put Away%', 'SwStr%', 'CStr%', 'CSW%']],
+  ['球種別の得点価値', ['wFA', 'wFT', 'wSL', 'wCT', 'wCB', 'wCH', 'wSF', 'wSI', 'wSP', 'wFA/C', 'wFT/C', 'wSL/C', 'wCT/C', 'wCB/C', 'wCH/C', 'wSF/C', 'wSI/C', 'wSP/C']],
+  ['守備', ['Inn', 'ARM', 'DPR', 'RngR', 'rSB', 'rBlk', 'ErrR', 'UZR', '1000', '1200']],
+];
+const PIT_GROUPS = [
+  ['基本', ['登板', '先発', '勝利', '敗北', 'セーブ', 'ホールド', '完投', '完封', '投球回', '打者', '安打', '本塁打', '四球', '故意四', '死球', '三振', '暴投', 'ボーク', '失点', '自責点']],
+  ['防御率・総合指標', ['防御率', '勝率', '被打率', 'WHIP', 'K%', 'BB%', 'K-BB%', 'HR%', 'LOB%', 'DER', 'FIP', 'xFIP', 'tRA', 'RA', 'R-F', 'RA-', 'FIP-', 'xFIP-', 'WAR', 'WAR v1', 'SP IP', 'RP IP', 'SP RAR', 'RP RAR']],
+  ['打球・投球数', ['GB/FB', 'LD%', 'GB%', 'FB%', 'IFFB%', 'HR/FB', 'RS', 'RS/9', 'Strikes', 'Balls', 'Pitches', 'Pull%', 'Cent%', 'Oppo%', 'Soft%', 'Mid%', 'Hard%']],
+  ['球種の割合・球速', ['FA%', 'FT%', 'SL%', 'CT%', 'CB%', 'CH%', 'SF%', 'SI%', 'SP%', 'XX%', 'FAv', 'FTv', 'SLv', 'CTv', 'CBv', 'CHv', 'SFv', 'SIv', 'SPv', 'XXv']],
+];
+const BAT_ALL = BAT_GROUPS.flatMap(([, l]) => l);
+const PIT_ALL = PIT_GROUPS.flatMap(([, l]) => l);
 const loadCols = (kind) => { try { const v = JSON.parse(localStorage.getItem(`kbs_player_cols_${kind}`) || 'null'); return Array.isArray(v) ? v : null; } catch { return null; } };
 const saveCols = (kind, v) => { try { v ? localStorage.setItem(`kbs_player_cols_${kind}`, JSON.stringify(v)) : localStorage.removeItem(`kbs_player_cols_${kind}`); } catch { /* 保存できなくても動く */ } };
 const ipNum = (v) => { const m = /^(\d+)(?:\.([012]))?$/.exec(String(v ?? '').trim()); return m ? Number(m[1]) + Number(m[2] || 0) / 3 : null; };
@@ -160,18 +167,28 @@ export default function Players() {
         <button className="sub" aria-expanded={panel} onClick={() => setPanel((v) => !v)}>表示する成績 ({cols.length})</button>
       </div>
     </div>
-    {panel && (<div className="card" style={{ marginBottom: 10 }}>
-      <div className="row" style={{ marginBottom: 6 }}>
-        <b>{tab === 'pitcher' ? '投手' : '野手'}の表示する成績</b>
-        <button className="sub" onClick={() => setCols(avail)}>すべて選ぶ</button>
-        <button className="sub" onClick={() => setCols([])}>すべて外す</button>
-        <button className="sub" onClick={() => { setPick((p) => ({ ...p, [kind]: null })); saveCols(kind, null); }}>標準に戻す</button>
-        <button className="sub" onClick={() => setPanel(false)}>閉じる</button>
+    {panel && (<div className="cp" role="region" aria-label="表示する成績の選択">
+      <div className="cp-head">
+        <div><b>{tab === 'pitcher' ? '投手' : '野手'}の表示する成績</b><span className="cp-n">{cols.length}項目を表示中</span></div>
+        <div className="cp-acts">
+          <button className="sub" onClick={() => { setPick((p) => ({ ...p, [kind]: null })); saveCols(kind, null); }}>標準に戻す</button>
+          <button className="sub" onClick={() => setCols(avail)}>すべて選ぶ</button>
+          <button className="sub" onClick={() => setCols([])}>すべて外す</button>
+          <button onClick={() => setPanel(false)}>閉じる</button>
+        </div>
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', maxHeight: '40vh', overflowY: 'auto' }}>
-        {avail.map((c) => (<label key={c} style={{ whiteSpace: 'nowrap' }}><input type="checkbox" checked={cols.includes(c)} onChange={() => toggle(c)} /> {c}</label>))}
+      <div className="cp-body">
+        {[...(tab === 'pitcher' ? PIT_GROUPS : BAT_GROUPS), ...(avail.some((c) => !(tab === 'pitcher' ? PIT_ALL : BAT_ALL).includes(c)) ? [['その他', avail.filter((c) => !(tab === 'pitcher' ? PIT_ALL : BAT_ALL).includes(c))]] : [])].map(([title, items]) => {
+          const on = items.filter((c) => cols.includes(c)).length;
+          const setGroup = (check) => setCols(avail.filter((x) => (items.includes(x) ? check : cols.includes(x))));
+          return (<section key={title} className="cp-grp">
+            <div className="cp-gh"><b>{title}</b><span>{on}/{items.length}</span>
+              <button className="sub" onClick={() => setGroup(on < items.length)}>{on < items.length ? 'すべて選ぶ' : 'すべて外す'}</button></div>
+            <div className="cp-chips">{items.map((c) => (<button key={c} type="button" className={cols.includes(c) ? 'chip on' : 'chip'} aria-pressed={cols.includes(c)} onClick={() => toggle(c)}>{c}</button>))}</div>
+          </section>);
+        })}
       </div>
-      <p style={{ margin: '8px 0 0', fontSize: 12, color: '#666' }}>この端末に保存されます。投手と野手で別々に選べます。英字の項目はExcel（会誌用）の名称のままです。%の項目は百分率です。</p>
+      <p className="cp-note">この端末に保存されます。投手と野手で別々に選べます。英字の項目はExcel（会誌用）の名称のままで、%の項目は百分率です。</p>
     </div>)}
     {!hasStats && <p className="err">成績データが未取込です（管理画面の「成績データ取込」）。</p>}
     <div className="scroll" style={{ maxHeight: '75vh' }}><table><thead><tr>
