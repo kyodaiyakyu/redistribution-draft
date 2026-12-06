@@ -39,6 +39,9 @@ async function currentSeason(db, seasonId) {
     || db.prepare(`SELECT * FROM seasons WHERE status != 'rehearsal' ORDER BY year DESC LIMIT 1`).first();
 }
 
+// 検索エンジンに載せない（APIの応答にも付ける）
+app.use('*', async (c, next) => { await next(); c.header('X-Robots-Tag', 'noindex, nofollow, noarchive'); });
+
 // 認証ミドルウェア
 async function authOf(c) {
   const h = c.req.header('Authorization') || '';
