@@ -1,6 +1,6 @@
-import React, { useSyncExternalStore } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, NavLink, useLocation } from 'react-router-dom';
 import Board from './pages/Board.jsx';
 import Players from './pages/Players.jsx';
 import Play from './pages/Play.jsx';
@@ -26,20 +26,41 @@ function Sending() {
   return n > 0 ? <div className="sending" role="status"><span className="spin" aria-hidden="true" />送信中…</div> : null;
 }
 
+const MENU = [['/', '指名表'], ['/live', 'ライブ'], ['/players', '選手一覧'], ['/teams', 'チーム構成'], ['/lineup', 'スタメン'], ['/play', 'チーム操作'], ['/export', '出力'], ['/admin', '管理']];
+
+// 上部バー: タイトルとハンバーガーメニュー（メニューは開いたときだけ表示）
+function Nav() {
+  const [open, setOpen] = useState(false);
+  const loc = useLocation();
+  useEffect(() => { setOpen(false); }, [loc.pathname]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+  const cur = (MENU.find(([to]) => (to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(to))) || [])[1];
+  return (
+    <header className="nav">
+      <b><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff"/><path d="M5.2 4.6c3.2 2.6 3.2 12.2 0 14.8M18.8 4.6c-3.2 2.6-3.2 12.2 0 14.8" fill="none" stroke="#c2272d" strokeWidth="1.6" strokeLinecap="round" strokeDasharray="1.6 2.2"/></svg><span>KBS再分配ドラフト</span></b>
+      {cur && <span className="nav-cur">{cur}</span>}
+      <button className="nav-btn" aria-label="メニュー" aria-expanded={open} aria-controls="nav-menu" onClick={() => setOpen((v) => !v)}>
+        <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+          {open ? <path d="M5 5l14 14M19 5L5 19" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+        </svg>
+      </button>
+      {open && <div className="nav-scrim" onClick={() => setOpen(false)} />}
+      <nav id="nav-menu" className={open ? 'nav-menu open' : 'nav-menu'}>
+        {MENU.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}
+      </nav>
+    </header>
+  );
+}
+
 createRoot(document.getElementById('root')).render(
   <BrowserRouter>
     <Sending />
-    <header className="nav">
-      <b><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff"/><path d="M5.2 4.6c3.2 2.6 3.2 12.2 0 14.8M18.8 4.6c-3.2 2.6-3.2 12.2 0 14.8" fill="none" stroke="#c2272d" strokeWidth="1.6" strokeLinecap="round" strokeDasharray="1.6 2.2"/></svg>KBS再分配ドラフト</b>
-      <NavLink to="/">指名表</NavLink>
-      <NavLink to="/live">ライブ</NavLink>
-      <NavLink to="/players">選手一覧</NavLink>
-      <NavLink to="/teams">チーム構成</NavLink>
-      <NavLink to="/lineup">スタメン</NavLink>
-      <NavLink to="/play">チーム操作</NavLink>
-      <NavLink to="/export">出力</NavLink>
-      <NavLink to="/admin">管理</NavLink>
-    </header>
+    <Nav />
     {rehearsalSeason() && <div style={{ background: '#ff9800', color: '#000', padding: '6px 12px', fontWeight: 'bold' }}>リハーサル中です（本番ではありません。通知は送られません） <button className="sub" onClick={exitRehearsal}>本番に戻る</button></div>}
     <main>
       <Routes>

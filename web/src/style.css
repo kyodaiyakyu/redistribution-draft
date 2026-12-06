@@ -7,13 +7,19 @@
 body{margin:0;font-family:var(--font);background:var(--paper);color:var(--ink);font-size:15px;line-height:1.55;-webkit-text-size-adjust:100%}
 
 /* ヘッダー: 外野フェンスに赤い縫い目 */
-.nav{display:flex;gap:2px 18px;align-items:center;padding:10px 20px 12px;background:var(--wall);color:#fff;flex-wrap:wrap;position:relative}
+.nav{display:flex;gap:10px;align-items:center;padding:12px 16px 14px;background:var(--wall);color:#fff;position:sticky;top:0;z-index:20}
 .nav::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:repeating-linear-gradient(90deg,var(--seam) 0 10px,transparent 10px 16px)}
-.nav b{font-size:17px;letter-spacing:.04em;display:flex;align-items:center;gap:8px;margin-right:6px}
-.nav b svg{flex:none}
-.nav a{color:#bfd3c7;text-decoration:none;padding:6px 2px;border-bottom:2px solid transparent;font-size:14px}
-.nav a:hover{color:#fff}
-.nav a.active{color:#fff;font-weight:700;border-bottom-color:#fff}
+.nav b{font-size:21px;letter-spacing:.03em;display:flex;align-items:center;gap:10px;margin-right:auto;line-height:1.2}
+.nav b svg{width:28px;height:28px}
+.nav-cur{color:#bfd3c7;font-size:14px}
+.nav-btn{background:transparent;border:0;color:#fff;padding:6px;min-height:0;display:flex;cursor:pointer;border-radius:6px}
+.nav-btn:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+.nav-scrim{position:fixed;inset:0;top:0;background:rgba(0,0,0,.35);z-index:-1}
+.nav-menu{display:none;position:absolute;right:10px;top:100%;margin-top:2px;min-width:200px;background:var(--wall);border:1px solid #0c2a1e;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.35);padding:6px;flex-direction:column}
+.nav-menu.open{display:flex}
+.nav a{color:#d3e2d9;text-decoration:none;padding:12px 14px;border-radius:6px;font-size:16px;border-bottom:0}
+.nav a:hover{color:#fff;background:rgba(255,255,255,.08)}
+.nav a.active{color:#fff;font-weight:700;background:rgba(255,255,255,.14)}
 main{padding:20px;max-width:1400px;margin:auto}
 h3{font-size:17px;margin:0 0 10px;font-weight:700}
 a{color:var(--wall-2)}
@@ -59,9 +65,11 @@ small,p{color:inherit}
 @media (max-width:700px){
   body{font-size:15px}
   main{padding:10px}
-  .nav{gap:0 12px;padding:8px 12px 11px;position:sticky;top:0;z-index:5}
-  .nav b{width:100%;font-size:15px}
-  .nav a{padding:7px 2px;font-size:14px}
+  .nav{padding:10px 12px 13px}
+  .nav b{font-size:19px}
+  .nav-cur{display:none}
+  .nav-menu{left:10px;right:10px}
+  .nav a{padding:14px 12px}
   button{min-height:42px;padding:8px 14px;font-size:15px}
   input,select,textarea{font-size:16px;min-height:40px;max-width:100%}
   table{display:block;overflow-x:auto;max-width:100%;font-size:12px}
@@ -79,7 +87,7 @@ main>h3{margin-top:22px}
 button{-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none}
 button:active:not(:disabled){background:#0a2418;border-color:#0a2418;transform:translateY(1px);box-shadow:inset 0 2px 4px rgba(0,0,0,.35)}
 button.sub:active:not(:disabled){background:#b9d3c0;border-color:var(--wall);color:#0a2418}
-.nav a:active{color:var(--lamp);border-bottom-color:var(--lamp)}
+.nav a:active{color:var(--lamp)}
 a:active{color:var(--seam)}
 tbody tr:active:not([style]) td{background-image:linear-gradient(#e3ece4,#e3ece4)}
 
