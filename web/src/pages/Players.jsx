@@ -32,6 +32,7 @@ export default function Players() {
   const [sort, setSort] = useState({ key: 'salary', dir: -1 });
   const [pick, setPick] = useState({ pitching: loadCols('pitching'), batting: loadCols('batting') }); // 選んだ表示項目（nullは標準）
   const [panel, setPanel] = useState(false);
+  const [minAmt, setMinAmt] = useState({ pitcher: '', batter: '' }); // 打席数・投球回の下限（空欄は絞り込まない）
   useEffect(() => { setSort({ key: 'salary', dir: -1 }); }, [tab]); // 投手と野手で項目が違うので、切り替えたら年俸順に戻す
 
   useEffect(() => {
@@ -69,14 +70,17 @@ export default function Players() {
   const rows = useMemo(() => {
     if (!list) return [];
     const isP = (p) => p.position === '投手';
+    const minN = (tab === 'pitcher' ? ipNum(minAmt[tab]) : parseFloat(minAmt[tab])) || 0; // 投球回の下限も「99.2＝99回2/3」として読む
+    const amount = (d) => (tab === 'pitcher' ? ipNum(d?.['投球回']) : parseFloat(d?.['打席'])) ?? -1;
     const nq = q.replace(/\s/g, '');
     let r = list.filter((p) => (tab === 'pitcher' ? isP(p) : !isP(p)) && (!only || !p.drafted_by) && (!nq || p.name.replace(/\s/g, '').includes(nq))
       && (!team || p.npb_team_code === team) && (!cls || p.roster_class === cls) && (!pool || p.pool === pool)
-      && (tab !== 'pitcher' || !role || roleOf(stats, p.player_id) === role));
+      && (tab !== 'pitcher' || !role || roleOf(stats, p.player_id) === role)
+      && (!minN || amount(stats[`${p.player_id}|${level}|${kind}`]) >= minN));
     const get = (p) => (sort.key === 'salary' ? p.salary : sort.key === 'name' ? p.name : sort.key === 'role' ? ROLES.indexOf(roleOf(stats, p.player_id)) : sortVal(sort.key === 'OPS' ? opsOf(stats[`${p.player_id}|${level}|${kind}`]) : stats[`${p.player_id}|${level}|${kind}`]?.[sort.key], sort.key));
     r = [...r].sort((a, b) => { const x = get(a), y = get(b); return (x > y ? 1 : x < y ? -1 : 0) * sort.dir; });
     return r;
-  }, [list, tab, only, q, team, cls, pool, sort, stats, level, kind, role]);
+  }, [list, tab, only, q, team, cls, pool, sort, stats, level, kind, role, minAmt]);
 
   if (!list) return <p>読み込み中…</p>;
   const th = (key, label) => (<th key={key} style={{ cursor: 'pointer' }} onClick={() => setSort((s) => ({ key, dir: s.key === key ? -s.dir : -1 }))}>{label}{sort.key === key ? (sort.dir < 0 ? ' ▼' : ' ▲') : ''}</th>);
@@ -93,6 +97,7 @@ export default function Players() {
       <select value={pool} onChange={(e) => setPool(e.target.value)}><option value="">再分配+新加入</option><option value="redistribution">再分配</option><option value="newcomer">新加入</option></select>
       {tab === 'pitcher' && <select value={role} onChange={(e) => setRole(e.target.value)}><option value="">先発+中継ぎ+抑え</option>{ROLES.map((r) => <option key={r}>{r}</option>)}</select>}
       <label><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> 未指名のみ</label>
+      <label>{tab === 'pitcher' ? '投球回' : '打席'}が <input type="number" min="0" inputMode="numeric" style={{ width: 70 }} value={minAmt[tab]} onChange={(e) => setMinAmt((m) => ({ ...m, [tab]: e.target.value }))} placeholder="0" /> 以上</label>
       <label>並べ替え: <select value={sort.key} onChange={(e) => setSort({ key: e.target.value, dir: -1 })}>
         <option value="salary">年俸</option>
         <option value={tab === 'pitcher' ? '投球回' : '打席'}>{tab === 'pitcher' ? 'イニング数（投球回）' : '打席数'}</option>
