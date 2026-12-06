@@ -52,6 +52,27 @@ export async function getTeamStats(db, seasonId, teamId) {
   return { shihakaCount: row.shihakaCount, ikuseiCount: row.ikuseiCount, salaryUsed: row.salaryUsed };
 }
 
+/** 全チームの人数・年俸と pickVersion を1回の走査で求める（/api/state 用。被覆インデックス idx_picks_agg を使う） */
+export async function getSeasonAggregates(db, seasonId, sessions, teams) {
+  const { results } = await db.prepare(`
+    SELECT season_team_id AS t, session_id AS s, COUNT(*) AS n, SUM(season_player_id IS NOT NULL) AS np,
+      COALESCE(SUM(salary_at_pick), 0) AS sal, MAX(id) AS m, COALESCE(SUM(season_player_id), 0) AS sp
+    FROM picks WHERE season_id = ? AND voided = 0 GROUP BY season_team_id, session_id`).bind(seasonId).all();
+  const bySession = new Map(sessions.map((x) => [x.id, x]));
+  const stats = {};
+  for (const t of teams) stats[t.id] = { shihakaCount: 0, ikuseiCount: 0, salaryUsed: 0 };
+  let n = 0, m = 0, sp = 0;
+  for (const r of results) {
+    n += r.n; m = Math.max(m, r.m); sp += r.sp;
+    const ds = bySession.get(r.s); const st = stats[r.t];
+    if (!ds || !st) continue;
+    if (ds.counts_shihaka_limit === 1) st.shihakaCount += r.np;
+    if (ds.roster_class === 'ikusei') st.ikuseiCount += r.np;
+    if (ds.cap_applies === 1) st.salaryUsed += r.sal;
+  }
+  return { stats, pickVersion: `${n}:${m}:${sp}` };
+}
+
 function rulesOf(session, season, team) {
   return {
     pool: session.pool,

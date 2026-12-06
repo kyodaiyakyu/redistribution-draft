@@ -7,12 +7,14 @@ async function ensureKv(db) {
 }
 
 // 通知の記録の表のインデックス（本番で移行が未適用でも、初回のCronで自動作成する）
+export const AGG_INDEX_SQL = `CREATE INDEX IF NOT EXISTS idx_picks_agg ON picks(season_id, season_team_id, session_id, season_player_id, salary_at_pick) WHERE voided = 0`;
 let idxReady = false;
 export async function ensureNotificationIndexes(db) {
   if (idxReady) return;
   await db.batch([
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_notif_status_time ON notification_logs(status, send_after)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_notif_kind_time ON notification_logs(kind, send_after)`),
+    db.prepare(AGG_INDEX_SQL),
   ]);
   idxReady = true;
 }

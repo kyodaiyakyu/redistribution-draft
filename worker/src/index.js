@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import {
-  AppError, iso, getSession, getSeason, getBaseOrder, getTeamStats, getSeasonPlayer,
+  AppError, iso, getSession, getSeason, getBaseOrder, getTeamStats, getSeasonAggregates, getSeasonPlayer,
   advance, manualPick, proxyCandidate, proxyPick, voidAndRedo, finishTeam, handleTimeout, processTimeouts,
   openBidRound, submitBid, closeBidRound, resolveContest, teamsNeedingBid, voidPick, pauseOf, setFinished,
 } from './engine.js';
@@ -81,11 +81,9 @@ app.get('/api/state', async (c) => {
       counts_shihaka_limit, max_rounds, time_limit_min, queue_time_limit_min, status, current_round, current_pos, current_team_id,
       turn_started_at, deadline_at, paused_remaining_ms FROM draft_sessions WHERE season_id = ? ORDER BY seq`).bind(season.id).all();
   for (const s of sessions) s.order = await getBaseOrder(db, s.id);
-  const stats = {};
-  for (const t of teams) stats[t.id] = await getTeamStats(db, season.id, t.id);
-  const pv = await db.prepare('SELECT COUNT(*) AS n, COALESCE(MAX(id), 0) AS m, COALESCE(SUM(season_player_id), 0) AS sp FROM picks WHERE season_id = ? AND voided = 0').bind(season.id).first();
+  const { stats, pickVersion } = await getSeasonAggregates(db, season.id, sessions, teams);
   const { salary_cap, shihaka_limit, night_pause_enabled, night_pause_start, night_pause_end, reminder_before_min } = season;
-  return c.json({ season: { id: season.id, year: season.year, name: season.name, status: season.status, salary_cap, shihaka_limit, night_pause_enabled, night_pause_start, night_pause_end, reminder_before_min }, teams, sessions, stats, pickVersion: `${pv.n}:${pv.m}:${pv.sp}`, now: now() });
+  return c.json({ season: { id: season.id, year: season.year, name: season.name, status: season.status, salary_cap, shihaka_limit, night_pause_enabled, night_pause_start, night_pause_end, reminder_before_min }, teams, sessions, stats, pickVersion, now: now() });
 });
 
 const PICK_COLS = `p.id, p.session_id, p.round, p.pos, p.season_team_id, p.season_player_id, p.method, p.salary_at_pick, p.created_at,
