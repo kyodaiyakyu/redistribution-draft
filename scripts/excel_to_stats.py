@@ -84,6 +84,55 @@ def wavg(pairs):
     return sum(v * w for v, w in pp) / tw if tw else None
 
 
+# ---------- Excelの追加項目（打席数・投球回で加重平均するもの以外は足し算） ----------
+# 打者 / 投手それぞれで、元の表にある項目をそのまま英語名で入れる（基本成績は上で日本語名で入れ済み）
+BAT_SKIP = {"T", "#", "Player", "PA", "AVG", "OBP", "SLG", "OPS", "POS"}  # 重複・計算するもの
+PIT_SKIP = {"T", "#", "Player", "IP", "POS"}
+BAT_SUMKEYS = {"UBR", "wSB", "wRC", "wRAA", "wFA", "wFT", "wSL", "wCT", "wCB", "wCH", "wSF", "wSI", "wSP", "Batting", "Base Running",
+               "Fielding", "Positional", "Offense", "Defense", "Replacement", "RAR", "WAR", "Inn", "ARM", "DPR", "RngR", "rSB", "rBlk", "ErrR", "UZR"}
+PIT_SUMKEYS = {"RS", "Strikes", "Balls", "Pitches", "SP IP", "RP IP", "SP RAR", "RP RAR", "WAR", "WAR v1"}
+RENAME_PIT = {"AVG": "被打率"}
+
+
+INT_KEYS = {"wRC+", "RA-", "FIP-", "xFIP-"}
+
+
+def extra_value(key, v, pct_scale=True):
+    """'-' は空、%の項目は百分率（0.219→21.9）、他は小数3桁まで"""
+    x = num(v)
+    if x is None:
+        return None
+    if key in INT_KEYS:
+        return round(x)
+    if pct_scale and key.endswith("%"):
+        return round(x * 100, 1)
+    return round(x, 3) if abs(x) < 1000 else round(x, 1)
+
+
+def merge_extra(parts, skip, sumkeys, weight_of):
+    """parts: [dict(列名→値)]。足す項目は足し、それ以外は weight_of(part) で加重平均する"""
+    keys = []
+    for p in parts:
+        for k in p:
+            if k not in skip and k not in keys:
+                keys.append(k)
+    out = {}
+    for k in keys:
+        vals = [(num(p.get(k)), weight_of(p)) for p in parts]
+        vals = [(v, w) for v, w in vals if v is not None]
+        if not vals:
+            continue
+        if k in sumkeys:
+            tot = sum(v for v, _ in vals)
+            out[k] = extra_value(k, tot, pct_scale=False)
+        else:
+            m = wavg(vals) if len(vals) > 1 else vals[0][0]
+            if m is None:
+                m = sum(v for v, _ in vals) / len(vals)
+            out[k] = extra_value(k, m)
+    return out
+
+
 # ---------- 打者 ----------
 BAT_SUM = [("G", "試合"), ("PA", "打席"), ("AB", "打数"), ("R", "得点"), ("H", "安打"), ("2B", "二塁打"), ("3B", "三塁打"), ("HR", "本塁打"),
            ("RBI", "打点"), ("SB", "盗塁"), ("CS", "盗塁刺"), ("SH", "犠打"), ("SF", "犠飛"), ("BB", "四球"), ("IBB", "故意四"),
@@ -92,8 +141,7 @@ BAT_SUM = [("G", "試合"), ("PA", "打席"), ("AB", "打数"), ("R", "得点"),
 
 def build_batters(wb):
     std = read_blocks(wb["standard b"])
-    adv = {(clean_name(r["Player"]), r["T"]): r for r in read_blocks(wb["advanced b"])}
-    val = {(clean_name(r["Player"]), r["T"]): r for r in read_blocks(wb["value b"])}
+    others = [{(clean_name(r["Player"]), r["T"]): r for r in read_blocks(wb[n])} for n in ("advanced b", "pitchvalue b", "discipline b", "value b", "Sheet17")]
     by = OrderedDict()
     for r in std:
         by.setdefault(clean_name(r["Player"]), []).append(r)
@@ -113,13 +161,17 @@ def build_batters(wb):
         d["長打率"] = fmt_rate(tb / ab) if ab else ".000"
         d["塁打"] = int(tb)
         keyed = [(p["T"], n0(p.get("PA"))) for p in parts]
-        woba = wavg([(num(adv.get((name, t), {}).get("wOBA")), pa) for t, pa in keyed])
-        wrc = wavg([(num(adv.get((name, t), {}).get("wRC+")), pa) for t, pa in keyed])
-        war = [num(val.get((name, t), {}).get("WAR")) for t, _ in keyed]
-        if woba is not None: d["wOBA"] = fmt_rate(woba)
-        if wrc is not None: d["wRC+"] = round(wrc)
-        if any(w is not None for w in war): d["WAR"] = round(sum(w or 0 for w in war), 1)
         main = max(parts, key=lambda p: n0(p.get("PA")))["T"]
+        # Excelの追加項目（各シートを（名前, 球団）で突き合わせ、移籍選手は合算）
+        mix = []
+        for t, pa in keyed:
+            row = {}
+            for o in others:
+                row.update({k: v for k, v in o.get((name, t), {}).items()})
+            row["_w"] = pa
+            mix.append(row)
+        for k, v in merge_extra(mix, BAT_SKIP | {"_w"}, BAT_SUMKEYS, lambda p: p["_w"]).items():
+            d[k] = v
         if main not in TEAM:
             problems.append(f"打者 {name}: 未知の球団略号 {main}")
             continue
@@ -141,9 +193,12 @@ def build_pitchers(wb):
     adv = defaultdict(list)
     for r in read_blocks(wb["advanced"]):
         adv[(clean_name(r["Player"]), round(n0(r["IP"]) * 3))].append(r)
-    val = defaultdict(list)
-    for r in read_blocks(wb["value"]):
-        val[(clean_name(r["Player"]), round(n0(r["IP"]) * 3))].append(r)
+    others = []
+    for n in ("advanced", "battedball", "pitchtype", "value"):
+        dd = defaultdict(list)
+        for r in read_blocks(wb[n]):
+            dd[(clean_name(r["Player"]), round(n0(r["IP"]) * 3))].append(r)
+        others.append(dd)
     by = OrderedDict()
     problems = []
     for r in std:
@@ -153,9 +208,13 @@ def build_pitchers(wb):
         if len(a) != 1:
             problems.append(f"投手 {name}: 球団を特定できません（投球回{outs/3:.1f}の一致が{len(a)}件）")
             continue
-        r = dict(r); r["_T"] = a[0]["T"]; r["_outs"] = outs; r["_adv"] = a[0]
-        v = val.get((name, outs), [])
-        r["_war"] = num(v[0].get("WAR")) if len(v) == 1 else None
+        r = dict(r); r["_T"] = a[0]["T"]; r["_outs"] = outs
+        ex = {}
+        for dd in others:
+            v = dd.get((name, outs), [])
+            if len(v) == 1:
+                ex.update(v[0])
+        r["_ex"] = ex
         by.setdefault(name, []).append(r)
     rows, merged = [], []
     for name, parts in by.items():
@@ -169,12 +228,13 @@ def build_pitchers(wb):
         d["防御率"] = f"{agg['ER'] * 27 / outs:.2f}" if outs else "-"
         dec = agg["W"] + agg["L"]
         d["勝率"] = fmt_rate(agg["W"] / dec) if dec else "-"
-        fip = wavg([(num(p["_adv"].get("FIP")), p["_outs"]) for p in parts])
-        xfip = wavg([(num(p["_adv"].get("xFIP")), p["_outs"]) for p in parts])
-        if fip is not None: d["FIP"] = f"{fip:.2f}"
-        if xfip is not None: d["xFIP"] = f"{xfip:.2f}"
-        wars = [p["_war"] for p in parts]
-        if any(w is not None for w in wars): d["WAR"] = round(sum(w or 0 for w in wars), 1)
+        mix = []
+        for p in parts:
+            row = {RENAME_PIT.get(k, k): v for k, v in p["_ex"].items()}
+            row["_w"] = p["_outs"]
+            mix.append(row)
+        for k, v in merge_extra(mix, PIT_SKIP | {"_w"}, PIT_SUMKEYS, lambda p: p["_w"]).items():
+            d[k] = v
         main = max(parts, key=lambda p: p["_outs"])["_T"]
         if main not in TEAM:
             problems.append(f"投手 {name}: 未知の球団略号 {main}")

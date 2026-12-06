@@ -9,8 +9,15 @@ const STATUS = { active: '現役', mlb: 'MLB', retired: '引退', other: 'その
 const BAT = ['試合', '打席', '打数', '安打', '本塁打', '打点', '盗塁', '四球', '三振', '打率', '出塁率', '長打率'];
 const PIT = ['登板', '勝利', '敗北', 'セーブ', 'ホールド', '投球回', '三振', '四球', '自責点', '防御率'];
 // 選べる項目の一覧（この順に並ぶ）。取込データにこの一覧にない項目があれば、その後ろに足す。OPSは出塁率+長打率から計算
-const BAT_ALL = ['試合', '打席', '打数', '得点', '安打', '二塁打', '三塁打', '本塁打', '塁打', '打点', '盗塁', '盗塁刺', '犠打', '犠飛', '四球', '故意四', '死球', '三振', '併殺打', '打率', '出塁率', '長打率', 'OPS', 'wOBA', 'wRC+', 'WAR'];
-const PIT_ALL = ['登板', '先発', '勝利', '敗北', 'セーブ', 'ホールド', '完投', '完封', '投球回', '打者', '安打', '本塁打', '四球', '故意四', '死球', '三振', '暴投', 'ボーク', '失点', '自責点', '防御率', '勝率', 'FIP', 'xFIP', 'WAR'];
+const BAT_ALL = ['試合', '打席', '打数', '得点', '安打', '二塁打', '三塁打', '本塁打', '塁打', '打点', '盗塁', '盗塁刺', '犠打', '犠飛', '四球', '故意四', '死球', '三振', '併殺打', '打率', '出塁率', '長打率', 'OPS',
+  'BB%', 'K%', 'BB/K', 'ISO', 'BABIP', 'Spd', 'wOBA', 'wRC', 'wRAA', 'wRC+', 'UBR', 'wSB', 'WAR', 'Batting', 'Base Running', 'Fielding', 'Positional', 'Offense', 'Defense', 'Replacement', 'RAR',
+  'O-Swing%', 'Z-Swing%', 'Swing%', 'O-Contact%', 'Z-Contact%', 'Contact%', 'Zone%', 'F-Strike%', 'Whiff%', 'Put Away%', 'SwStr%', 'CStr%', 'CSW%',
+  'wFA', 'wFT', 'wSL', 'wCT', 'wCB', 'wCH', 'wSF', 'wSI', 'wSP', 'wFA/C', 'wFT/C', 'wSL/C', 'wCT/C', 'wCB/C', 'wCH/C', 'wSF/C', 'wSI/C', 'wSP/C',
+  'Inn', 'ARM', 'DPR', 'RngR', 'rSB', 'rBlk', 'ErrR', 'UZR', '1000', '1200'];
+const PIT_ALL = ['登板', '先発', '勝利', '敗北', 'セーブ', 'ホールド', '完投', '完封', '投球回', '打者', '安打', '本塁打', '四球', '故意四', '死球', '三振', '暴投', 'ボーク', '失点', '自責点', '防御率', '勝率',
+  '被打率', 'WHIP', 'K%', 'BB%', 'K-BB%', 'HR%', 'LOB%', 'DER', 'FIP', 'xFIP', 'tRA', 'RA', 'R-F', 'RA-', 'FIP-', 'xFIP-', 'WAR', 'WAR v1', 'SP IP', 'RP IP', 'SP RAR', 'RP RAR',
+  'GB/FB', 'LD%', 'GB%', 'FB%', 'IFFB%', 'HR/FB', 'RS', 'RS/9', 'Strikes', 'Balls', 'Pitches', 'Pull%', 'Cent%', 'Oppo%', 'Soft%', 'Mid%', 'Hard%',
+  'FA%', 'FT%', 'SL%', 'CT%', 'CB%', 'CH%', 'SF%', 'SI%', 'SP%', 'XX%', 'FAv', 'FTv', 'SLv', 'CTv', 'CBv', 'CHv', 'SFv', 'SIv', 'SPv', 'XXv'];
 const loadCols = (kind) => { try { const v = JSON.parse(localStorage.getItem(`kbs_player_cols_${kind}`) || 'null'); return Array.isArray(v) ? v : null; } catch { return null; } };
 const saveCols = (kind, v) => { try { v ? localStorage.setItem(`kbs_player_cols_${kind}`, JSON.stringify(v)) : localStorage.removeItem(`kbs_player_cols_${kind}`); } catch { /* 保存できなくても動く */ } };
 const ipNum = (v) => { const m = /^(\d+)(?:\.([012]))?$/.exec(String(v ?? '').trim()); return m ? Number(m[1]) + Number(m[2] || 0) / 3 : null; };
@@ -116,10 +123,10 @@ export default function Players() {
         <button className="sub" onClick={() => { setPick((p) => ({ ...p, [kind]: null })); saveCols(kind, null); }}>標準に戻す</button>
         <button className="sub" onClick={() => setPanel(false)}>閉じる</button>
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px', maxHeight: '40vh', overflowY: 'auto' }}>
         {avail.map((c) => (<label key={c} style={{ whiteSpace: 'nowrap' }}><input type="checkbox" checked={cols.includes(c)} onChange={() => toggle(c)} /> {c}</label>))}
       </div>
-      <p style={{ margin: '8px 0 0', fontSize: 12, color: '#666' }}>この端末に保存されます。投手と野手で別々に選べます。</p>
+      <p style={{ margin: '8px 0 0', fontSize: 12, color: '#666' }}>この端末に保存されます。投手と野手で別々に選べます。英字の項目はExcel（会誌用）の名称のままです。%の項目は百分率です。</p>
     </div>)}
     {!hasStats && <p className="err">成績データが未取込です（管理画面の「成績データ取込」）。</p>}
     <div className="scroll" style={{ maxHeight: '75vh' }}><table><thead><tr>
