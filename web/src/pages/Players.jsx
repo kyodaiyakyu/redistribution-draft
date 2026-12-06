@@ -13,7 +13,9 @@ const BAT_ALL = ['試合', '打席', '打数', '得点', '安打', '二塁打', 
 const PIT_ALL = ['登板', '先発', '勝利', '敗北', 'セーブ', 'ホールド', '完投', '完封', '投球回', '打者', '安打', '本塁打', '四球', '故意四', '死球', '三振', '暴投', 'ボーク', '失点', '自責点', '防御率', '勝率', 'FIP', 'xFIP', 'WAR'];
 const loadCols = (kind) => { try { const v = JSON.parse(localStorage.getItem(`kbs_player_cols_${kind}`) || 'null'); return Array.isArray(v) ? v : null; } catch { return null; } };
 const saveCols = (kind, v) => { try { v ? localStorage.setItem(`kbs_player_cols_${kind}`, JSON.stringify(v)) : localStorage.removeItem(`kbs_player_cols_${kind}`); } catch { /* 保存できなくても動く */ } };
-const sortVal = (v) => { if (v == null || v === '' || v === '-') return -Infinity; const n = parseFloat(String(v).replace(/,/g, '')); return Number.isNaN(n) ? -Infinity : n; };
+const ipNum = (v) => { const m = /^(\d+)(?:\.([012]))?$/.exec(String(v ?? '').trim()); return m ? Number(m[1]) + Number(m[2] || 0) / 3 : null; };
+const sortVal = (v, key) => {
+  if (key === '投球回') { const n = ipNum(v); return n == null ? -Infinity : n; } if (v == null || v === '' || v === '-') return -Infinity; const n = parseFloat(String(v).replace(/,/g, '')); return Number.isNaN(n) ? -Infinity : n; };
 
 export default function Players() {
   const [list, setList] = useState(null);
@@ -30,6 +32,7 @@ export default function Players() {
   const [sort, setSort] = useState({ key: 'salary', dir: -1 });
   const [pick, setPick] = useState({ pitching: loadCols('pitching'), batting: loadCols('batting') }); // 選んだ表示項目（nullは標準）
   const [panel, setPanel] = useState(false);
+  useEffect(() => { setSort({ key: 'salary', dir: -1 }); }, [tab]); // 投手と野手で項目が違うので、切り替えたら年俸順に戻す
 
   useEffect(() => {
     (async () => {
@@ -70,7 +73,7 @@ export default function Players() {
     let r = list.filter((p) => (tab === 'pitcher' ? isP(p) : !isP(p)) && (!only || !p.drafted_by) && (!nq || p.name.replace(/\s/g, '').includes(nq))
       && (!team || p.npb_team_code === team) && (!cls || p.roster_class === cls) && (!pool || p.pool === pool)
       && (tab !== 'pitcher' || !role || roleOf(stats, p.player_id) === role));
-    const get = (p) => (sort.key === 'salary' ? p.salary : sort.key === 'name' ? p.name : sort.key === 'role' ? ROLES.indexOf(roleOf(stats, p.player_id)) : sortVal(sort.key === 'OPS' ? opsOf(stats[`${p.player_id}|${level}|${kind}`]) : stats[`${p.player_id}|${level}|${kind}`]?.[sort.key]));
+    const get = (p) => (sort.key === 'salary' ? p.salary : sort.key === 'name' ? p.name : sort.key === 'role' ? ROLES.indexOf(roleOf(stats, p.player_id)) : sortVal(sort.key === 'OPS' ? opsOf(stats[`${p.player_id}|${level}|${kind}`]) : stats[`${p.player_id}|${level}|${kind}`]?.[sort.key], sort.key));
     r = [...r].sort((a, b) => { const x = get(a), y = get(b); return (x > y ? 1 : x < y ? -1 : 0) * sort.dir; });
     return r;
   }, [list, tab, only, q, team, cls, pool, sort, stats, level, kind, role]);
@@ -90,6 +93,13 @@ export default function Players() {
       <select value={pool} onChange={(e) => setPool(e.target.value)}><option value="">再分配+新加入</option><option value="redistribution">再分配</option><option value="newcomer">新加入</option></select>
       {tab === 'pitcher' && <select value={role} onChange={(e) => setRole(e.target.value)}><option value="">先発+中継ぎ+抑え</option>{ROLES.map((r) => <option key={r}>{r}</option>)}</select>}
       <label><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> 未指名のみ</label>
+      <label>並べ替え: <select value={sort.key} onChange={(e) => setSort({ key: e.target.value, dir: -1 })}>
+        <option value="salary">年俸</option>
+        <option value={tab === 'pitcher' ? '投球回' : '打席'}>{tab === 'pitcher' ? 'イニング数（投球回）' : '打席数'}</option>
+        <option value="name">名前</option>
+        {avail.filter((c) => c !== (tab === 'pitcher' ? '投球回' : '打席')).map((c) => <option key={c} value={c}>{c}</option>)}
+      </select></label>
+      <button className="sub" onClick={() => setSort((x) => ({ ...x, dir: -x.dir }))} aria-label="昇順・降順を切り替え">{sort.dir < 0 ? '多い順 ▼' : '少ない順 ▲'}</button>
       <b>{rows.length}名</b>
       <button className="sub" aria-expanded={panel} onClick={() => setPanel((v) => !v)}>表示する成績 ({cols.length})</button>
     </div>
