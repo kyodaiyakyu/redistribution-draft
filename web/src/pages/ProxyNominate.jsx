@@ -54,7 +54,7 @@ export default function ProxyNominate({ active, myId, teams, onDone }) {
       {info?.state === 'ready' && c && (<div style={{ marginTop: 10 }}>
         <p style={{ margin: '0 0 6px' }}>{tName} の {info.round}巡目（締切 {fmtTime(info.deadline_at ? Date.parse(info.deadline_at) : null)}）で、候補リストの中で最も順位が高く指名できる選手です。</p>
         <table><thead><tr><th>選手</th><th>守備</th><th>元球団</th><th>年俸</th></tr></thead>
-          <tbody><tr><td style={{ background: posColor(c.position, c.pitcher_role || '') }}>{c.name}</td><td style={{ background: posColor(c.position, c.pitcher_role || '') }}>{c.position}</td>
+          <tbody><tr><td style={{ background: posColor(c.position, c.pitcher_role || '') }}>{c.name}</td><td>{c.position}</td>
             <td style={npbStyle(c.npb_team_code)}>{TEAMS[c.npb_team_code] || ''}</td><td>{c.salary}</td></tr></tbody></table>
         <p><button onClick={nominate}>{tName}の代理で指名</button></p></div>)}
       {msg && <p className={msg.ok ? 'ok' : 'err'} style={msg.ok ? {} : { fontWeight: 700 }}>{msg.text}</p>}

@@ -57,7 +57,7 @@ export default function Play() {
         <select value={roleF} onChange={(e) => setRoleF(e.target.value)}><option value="">役割:すべて</option>{ROLES.map((r) => <option key={r}>{r}</option>)}</select>
         <span>{pool.length}名中 {shown.length}名を年俸順に表示</span>{pool.length > limit && <button className="sub" onClick={() => setLimit(limit + 300)}>さらに表示</button>}</div>
       <div className="scroll" style={{ maxHeight: 420 }}><table><thead><tr><th>選手</th><th>守備</th><th>役割(推定)</th><th>年俸</th><th></th></tr></thead>
-        <tbody>{shown.map((p) => (<tr key={p.id}><td style={{ background: posColor(p.position, roleOf(stats, p.player_id)) }}>{p.name}</td><td style={{ background: posColor(p.position, roleOf(stats, p.player_id)) }}>{p.position}</td><td>{p.position === '投手' ? roleOf(stats, p.player_id) : ''}</td><td>{p.salary}</td>
+        <tbody>{shown.map((p) => (<tr key={p.id}><td style={{ background: posColor(p.position, roleOf(stats, p.player_id)) }}>{p.name}</td><td>{p.position}</td><td>{p.position === '投手' ? roleOf(stats, p.player_id) : ''}</td><td>{p.salary}</td>
           <td className="row">
             {bidding && <button onClick={() => run(() => api(`/api/sessions/${active.id}/bid`, { method: 'POST', body: { season_player_id: p.id } }), `${p.name}に入札しました`)}>入札</button>}
             {myTurn && <button onClick={() => confirm(`${p.name} を指名しますか？`) && run(() => api(`/api/sessions/${active.id}/pick`, { method: 'POST', body: { season_player_id: p.id } }), `${p.name}を指名しました`)}>指名</button>}
