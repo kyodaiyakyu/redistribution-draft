@@ -87,7 +87,7 @@ export default function Lineup({ mode = 'view' }) {
     const v = draft[slot] || {}; const p = v.id && byId[v.id];
     const kind = withPos ? 'batting' : 'pitching';
     const vals = statValues(cols, p ? dispStats[`${p.player_id}|first|${kind}`] : null);
-    const statCells = vals.map((x, i) => <td key={i} style={{ textAlign: 'right' }}>{x}</td>);
+    const statCells = vals.map((x, i) => <td key={i}>{x}</td>);
     if (!editable) return (<>{withPos && <td>{v.pos || ''}</td>}<td style={p ? { background: posColor(p.position, roleOf(stats, p.player_id)) } : {}}>{p ? p.name : ''}</td><td style={p ? npbStyle(p.npb_team_code) : {}}>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td>{statCells}</>);
     return (<>{withPos && <td><select value={v.pos || ''} onChange={(e) => set(slot, { pos: e.target.value })}><option value="">-</option>
       {POS.filter((x) => x === v.pos || !usedPos(slot).has(x)).map((x) => <option key={x}>{x}</option>)}</select></td>}

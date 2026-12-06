@@ -23,7 +23,8 @@ table{border-collapse:collapse;background:var(--card);font-size:13px;font-varian
 th,td{border:1px solid var(--line);padding:5px 9px;white-space:nowrap}
 th{background:var(--wall);color:#fff;font-weight:600;text-align:center;border-color:#0c2a1e}
 tbody tr:nth-child(even):not([style]) td{background-image:linear-gradient(var(--zebra),var(--zebra))}
-td.num,td[style*="text-align: right"]{font-variant-numeric:tabular-nums}
+td{text-align:center}
+td[data-a="num"]{text-align:right;font-variant-numeric:tabular-nums}
 .scroll{width:fit-content;max-width:100%;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--card)}
 .scroll table{border:0}
 .scroll thead th{position:sticky;top:0;z-index:1}

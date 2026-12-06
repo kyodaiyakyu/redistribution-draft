@@ -58,8 +58,8 @@ export default function Teams() {
         <tr key={t.id} style={t.id === sel ? { outline: '2px solid #1d5139' } : {}}>
           <td><a href="#" onClick={(e) => { e.preventDefault(); setSel(t.id === sel ? null : t.id); }} style={{ fontWeight: 'bold', color: t.color || undefined }}>{t.name}</a></td>
           <td>{x.shihaka}/{season.shihaka_limit}</td><td>{season.shihaka_limit - x.shihaka}</td><td>{x.ikusei}</td>
-          <td style={{ textAlign: 'right' }}>{x.used.toLocaleString()}</td>
-          <td style={{ textAlign: 'right', color: left < 0 ? 'red' : undefined }}>{left.toLocaleString()}</td>
+          <td>{x.used.toLocaleString()}</td>
+          <td style={{ color: left < 0 ? 'red' : undefined }}>{left.toLocaleString()}</td>
           <td>{x.pos['投手']}</td><td>{x.role['先発']}</td><td>{x.role['中継ぎ']}</td><td>{x.role['抑え']}</td>
           <td>{x.pos['捕手']}</td><td>{x.pos['内野手']}</td><td>{x.pos['外野手']}</td></tr>); })}</tbody>
     </table></div>
@@ -72,7 +72,7 @@ export default function Teams() {
         <tbody>{list.map((p) => (<tr key={p.id}>
           <td style={{ background: posColor(p.position, p.role) }}>{p.roster_class === 'ikusei' ? '育成' : '支配下'}</td><td style={{ background: posColor(p.position, p.role) }}>{p.position}</td><td>{p.role}</td><td>{p.name}</td>
           <td style={npbStyle(p.npb_team_code)}>{TEAMS[p.npb_team_code] || p.npb_team_code || ''}</td><td>{p.pool === 'newcomer' ? '新加入' : '再分配'}</td>
-          <td style={{ textAlign: 'right' }}>{p.salary}</td><td>{p.pick ? `${label[p.pick.session_id] || ''} ${p.pick.round}巡` : ''}</td></tr>))}
+          <td>{p.salary}</td><td>{p.pick ? `${label[p.pick.session_id] || ''} ${p.pick.round}巡` : ''}</td></tr>))}
           {!list.length && <tr><td colSpan={8}>まだ指名がありません</td></tr>}</tbody></table></div></div>)}
   </>);
 }

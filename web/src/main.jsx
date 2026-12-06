@@ -11,9 +11,12 @@ import Export from './pages/Export.jsx';
 import Live from './pages/Live.jsx';
 import { rehearsalSeason, exitRehearsal, subscribePending, getPending } from './api.js';
 import './style.css';
+import { startTableAlign } from './tableAlign.js';
 
 // 通知を受け取るための Service Worker（キャッシュはしない）
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+
+startTableAlign();
 
 // iOS Safari で :active（押している間の色）を効かせる
 document.addEventListener('touchstart', () => {}, { passive: true });
