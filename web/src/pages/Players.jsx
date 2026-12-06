@@ -24,6 +24,28 @@ const ipNum = (v) => { const m = /^(\d+)(?:\.([012]))?$/.exec(String(v ?? '').tr
 const sortVal = (v, key) => {
   if (key === '投球回') { const n = ipNum(v); return n == null ? -Infinity : n; } if (v == null || v === '' || v === '-') return -Infinity; const n = parseFloat(String(v).replace(/,/g, '')); return Number.isNaN(n) ? -Infinity : n; };
 
+
+/** 下限・上限を動かす2つつまみのスライダー（つまみは重ならない） */
+function RangeSlider({ label, unit, max, step, value, onChange, onReset, active }) {
+  const [lo, hi] = [Math.min(value[0], max), Math.min(value[1], max)];
+  const pct = (v) => (max ? (v / max) * 100 : 0);
+  return (
+    <div className="rs">
+      <div className="rs-head">
+        <span>{label}</span>
+        <b>{hi >= max ? `${lo}${unit} 以上` : `${lo} 〜 ${hi}${unit}`}</b>
+        <button type="button" className="sub rs-reset" onClick={onReset} disabled={!active}>解除</button>
+      </div>
+      <div className="rs-track">
+        <div className="rs-bar" style={{ left: `${pct(lo)}%`, right: `${100 - pct(hi)}%` }} />
+        <input type="range" aria-label={`${label}の下限`} min={0} max={max} step={step} value={lo} onChange={(e) => onChange([Math.min(Number(e.target.value), hi), hi])} />
+        <input type="range" aria-label={`${label}の上限`} min={0} max={max} step={step} value={hi} onChange={(e) => onChange([lo, Math.max(Number(e.target.value), lo)])} />
+      </div>
+      <div className="rs-scale"><span>0</span><span>{max}</span></div>
+    </div>
+  );
+}
+
 export default function Players() {
   const [list, setList] = useState(null);
   const [stats, setStats] = useState({});
@@ -39,7 +61,7 @@ export default function Players() {
   const [sort, setSort] = useState({ key: 'salary', dir: -1 });
   const [pick, setPick] = useState({ pitching: loadCols('pitching'), batting: loadCols('batting') }); // 選んだ表示項目（nullは標準）
   const [panel, setPanel] = useState(false);
-  const [minAmt, setMinAmt] = useState({ pitcher: '', batter: '' }); // 打席数・投球回の下限（空欄は絞り込まない）
+  const [range, setRange] = useState({ pitcher: null, batter: null }); // 打席数・投球回のスライダー範囲 [下限, 上限]（nullは絞り込まない）
   useEffect(() => { setSort({ key: 'salary', dir: -1 }); }, [tab]); // 投手と野手で項目が違うので、切り替えたら年俸順に戻す
 
   useEffect(() => {
@@ -74,46 +96,69 @@ export default function Players() {
   const cols = (pick[kind] || std).filter((c) => avail.includes(c));
   const setCols = (v) => { setPick((p) => ({ ...p, [kind]: v })); saveCols(kind, v); };
   const toggle = (c) => { const cur = pick[kind] || std; setCols(avail.filter((x) => (x === c ? !cur.includes(x) : cur.includes(x)))); };
+  // スライダーの最大値: 選んだ成績の最大の打席数／投球回（打席は10、投球回は5きざみで切り上げ）
+  const step = tab === 'pitcher' ? 5 : 10;
+  const dataMax = useMemo(() => {
+    let m = 0;
+    for (const [k, d] of Object.entries(stats)) {
+      if (!k.endsWith(`|${level}|${kind}`) || !d) continue;
+      const v = tab === 'pitcher' ? ipNum(d['投球回']) : parseFloat(d['打席']);
+      if (v != null && !Number.isNaN(v) && v > m) m = v;
+    }
+    return Math.max(step, Math.ceil(m / step) * step);
+  }, [stats, level, kind, tab, step]);
   const rows = useMemo(() => {
     if (!list) return [];
     const isP = (p) => p.position === '投手';
-    const minN = (tab === 'pitcher' ? ipNum(minAmt[tab]) : parseFloat(minAmt[tab])) || 0; // 投球回の下限も「99.2＝99回2/3」として読む
-    const amount = (d) => (tab === 'pitcher' ? ipNum(d?.['投球回']) : parseFloat(d?.['打席'])) ?? -1;
+    const rg = range[tab];
+    const act = !!rg && (rg[0] > 0 || rg[1] < dataMax);
+    const amount = (d) => (tab === 'pitcher' ? ipNum(d?.['投球回']) : parseFloat(d?.['打席']));
+    const inRange = (d) => { const v = amount(d); return v != null && !Number.isNaN(v) && v >= rg[0] && (rg[1] >= dataMax || v <= rg[1]); };
     const nq = q.replace(/\s/g, '');
     let r = list.filter((p) => (tab === 'pitcher' ? isP(p) : !isP(p)) && (!only || !p.drafted_by) && (!nq || p.name.replace(/\s/g, '').includes(nq))
       && (!team || p.npb_team_code === team) && (!cls || p.roster_class === cls) && (!pool || p.pool === pool)
       && (tab !== 'pitcher' || !role || roleOf(stats, p.player_id) === role)
-      && (!minN || amount(stats[`${p.player_id}|${level}|${kind}`]) >= minN));
+      && (!act || inRange(stats[`${p.player_id}|${level}|${kind}`])));
     const get = (p) => (sort.key === 'salary' ? p.salary : sort.key === 'name' ? p.name : sort.key === 'role' ? ROLES.indexOf(roleOf(stats, p.player_id)) : sortVal(sort.key === 'OPS' ? opsOf(stats[`${p.player_id}|${level}|${kind}`]) : stats[`${p.player_id}|${level}|${kind}`]?.[sort.key], sort.key));
     r = [...r].sort((a, b) => { const x = get(a), y = get(b); return (x > y ? 1 : x < y ? -1 : 0) * sort.dir; });
     return r;
-  }, [list, tab, only, q, team, cls, pool, sort, stats, level, kind, role, minAmt]);
+  }, [list, tab, only, q, team, cls, pool, sort, stats, level, kind, role, range, dataMax]);
 
   if (!list) return <p>読み込み中…</p>;
   const th = (key, label) => (<th key={key} style={{ cursor: 'pointer' }} onClick={() => setSort((s) => ({ key, dir: s.key === key ? -s.dir : -1 }))}>{label}{sort.key === key ? (sort.dir < 0 ? ' ▼' : ' ▲') : ''}</th>);
   const hasStats = Object.keys(stats).length > 0;
   return (<>
-    <div className="row">
-      <button className={tab === 'pitcher' ? '' : 'sub'} onClick={() => setTab('pitcher')}>投手</button>
-      <button className={tab === 'batter' ? '' : 'sub'} onClick={() => setTab('batter')}>野手</button>
-      <span>成績:</span>
-      <select value={level} onChange={(e) => setLevel(e.target.value)}><option value="first">{year}年 1軍</option><option value="farm">{year}年 ファーム</option></select>
-      <input placeholder="選手名で検索" value={q} onChange={(e) => setQ(e.target.value)} />
-      <select value={team} onChange={(e) => setTeam(e.target.value)}><option value="">全球団</option>{Object.entries(TEAMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-      <select value={cls} onChange={(e) => setCls(e.target.value)}><option value="">支配下+育成</option><option value="shihaka">支配下</option><option value="ikusei">育成</option></select>
-      <select value={pool} onChange={(e) => setPool(e.target.value)}><option value="">再分配+新加入</option><option value="redistribution">再分配</option><option value="newcomer">新加入</option></select>
-      {tab === 'pitcher' && <select value={role} onChange={(e) => setRole(e.target.value)}><option value="">先発+中継ぎ+抑え</option>{ROLES.map((r) => <option key={r}>{r}</option>)}</select>}
-      <label><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> 未指名のみ</label>
-      <label>{tab === 'pitcher' ? '投球回' : '打席'}が <input type="number" min="0" inputMode="numeric" style={{ width: 70 }} value={minAmt[tab]} onChange={(e) => setMinAmt((m) => ({ ...m, [tab]: e.target.value }))} placeholder="0" /> 以上</label>
-      <label>並べ替え: <select value={sort.key} onChange={(e) => setSort({ key: e.target.value, dir: -1 })}>
-        <option value="salary">年俸</option>
-        <option value={tab === 'pitcher' ? '投球回' : '打席'}>{tab === 'pitcher' ? 'イニング数（投球回）' : '打席数'}</option>
-        <option value="name">名前</option>
-        {avail.filter((c) => c !== (tab === 'pitcher' ? '投球回' : '打席')).map((c) => <option key={c} value={c}>{c}</option>)}
-      </select></label>
-      <button className="sub" onClick={() => setSort((x) => ({ ...x, dir: -x.dir }))} aria-label="昇順・降順を切り替え">{sort.dir < 0 ? '多い順 ▼' : '少ない順 ▲'}</button>
-      <b>{rows.length}名</b>
-      <button className="sub" aria-expanded={panel} onClick={() => setPanel((v) => !v)}>表示する成績 ({cols.length})</button>
+    <div className="pf">
+      <div className="pf-top">
+        <div className="seg" role="tablist" aria-label="投手・野手">
+          <button role="tab" aria-selected={tab === 'pitcher'} className={tab === 'pitcher' ? 'on' : ''} onClick={() => setTab('pitcher')}>投手</button>
+          <button role="tab" aria-selected={tab === 'batter'} className={tab === 'batter' ? 'on' : ''} onClick={() => setTab('batter')}>野手</button>
+        </div>
+        <select aria-label="成績の年度・区分" value={level} onChange={(e) => setLevel(e.target.value)}><option value="first">{year}年 1軍の成績</option><option value="farm">{year}年 ファームの成績</option></select>
+      </div>
+      <input className="pf-search" type="search" placeholder="選手名で検索" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="pf-grid">
+        <select aria-label="球団" value={team} onChange={(e) => setTeam(e.target.value)}><option value="">全球団</option>{Object.entries(TEAMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+        <select aria-label="支配下・育成" value={cls} onChange={(e) => setCls(e.target.value)}><option value="">支配下+育成</option><option value="shihaka">支配下</option><option value="ikusei">育成</option></select>
+        <select aria-label="再分配・新加入" value={pool} onChange={(e) => setPool(e.target.value)}><option value="">再分配+新加入</option><option value="redistribution">再分配</option><option value="newcomer">新加入</option></select>
+        {tab === 'pitcher' ? <select aria-label="役割" value={role} onChange={(e) => setRole(e.target.value)}><option value="">先発+中継ぎ+抑え</option>{ROLES.map((r) => <option key={r}>{r}</option>)}</select> : <span />}
+      </div>
+      <label className="pf-check"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> 未指名のみ表示</label>
+      <RangeSlider label={tab === 'pitcher' ? '投球回' : '打席数'} unit={tab === 'pitcher' ? '回' : '打席'} max={dataMax} step={step} value={range[tab] || [0, dataMax]}
+        onChange={(v) => setRange((r) => ({ ...r, [tab]: v }))} onReset={() => setRange((r) => ({ ...r, [tab]: null }))} active={!!range[tab] && (range[tab][0] > 0 || range[tab][1] < dataMax)} />
+      <div className="pf-bottom">
+        <label className="pf-sort">並べ替え
+          <select value={sort.key} onChange={(e) => setSort({ key: e.target.value, dir: -1 })}>
+            <option value="salary">年俸</option>
+            <option value={tab === 'pitcher' ? '投球回' : '打席'}>{tab === 'pitcher' ? 'イニング数（投球回）' : '打席数'}</option>
+            <option value="name">名前</option>
+            {avail.filter((c) => c !== (tab === 'pitcher' ? '投球回' : '打席')).map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+        <button className="sub" onClick={() => setSort((x) => ({ ...x, dir: -x.dir }))} aria-label="昇順・降順を切り替え">{sort.dir < 0 ? '多い順 ▼' : '少ない順 ▲'}</button>
+        <span className="pf-count"><b>{rows.length}</b>名</span>
+        <button className="sub" aria-expanded={panel} onClick={() => setPanel((v) => !v)}>表示する成績 ({cols.length})</button>
+      </div>
     </div>
     {panel && (<div className="card" style={{ marginBottom: 10 }}>
       <div className="row" style={{ marginBottom: 6 }}>
