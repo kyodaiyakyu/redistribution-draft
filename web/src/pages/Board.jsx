@@ -55,7 +55,7 @@ export default function Board() {
       <table>
         <thead><tr><th>チーム</th><th>支配下</th><th>育成</th><th>①の年俸合計(万円)</th><th>キャップ残</th></tr></thead>
         <tbody>{state.teams.map((t) => { const s = state.stats[t.id] || {}; return (
-          <tr key={t.id}><td>{tn(t)}</td><td>{s.shihakaCount ?? 0}/{state.season.shihaka_limit}</td><td>{s.ikuseiCount ?? 0}</td><td>{s.salaryUsed ?? 0}</td>
+          <tr key={t.id}><td>{t.name}</td><td>{s.shihakaCount ?? 0}/{state.season.shihaka_limit}</td><td>{s.ikuseiCount ?? 0}</td><td>{s.salaryUsed ?? 0}</td>
             <td>{state.season.salary_cap - (s.salaryUsed ?? 0)}</td></tr>); })}</tbody>
       </table>
     </>
