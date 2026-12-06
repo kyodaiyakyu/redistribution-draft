@@ -31,6 +31,8 @@ const MENU = [['/', '指名表'], ['/live', 'ライブ'], ['/players', '選手�
 // 上部バー: タイトルとハンバーガーメニュー（メニューは開いたときだけ表示）
 function Nav() {
   const [open, setOpen] = useState(false);
+  const [from, setFrom] = useState('top'); // どちらのボタンから開いたか（メニューの出る位置が変わる）
+  const toggle = (f) => { setFrom(f); setOpen((v) => (v && from === f ? false : true)); };
   const loc = useLocation();
   useEffect(() => { setOpen(false); }, [loc.pathname]);
   useEffect(() => {
@@ -44,13 +46,18 @@ function Nav() {
     <header className="nav">
       <b><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff"/><path d="M5.2 4.6c3.2 2.6 3.2 12.2 0 14.8M18.8 4.6c-3.2 2.6-3.2 12.2 0 14.8" fill="none" stroke="#c2272d" strokeWidth="1.6" strokeLinecap="round" strokeDasharray="1.6 2.2"/></svg><span>KBS再分配ドラフト</span></b>
       {cur && <span className="nav-cur">{cur}</span>}
-      <button className="nav-btn" aria-label="メニュー" aria-expanded={open} aria-controls="nav-menu" onClick={() => setOpen((v) => !v)}>
+      <button className="nav-btn" aria-label="メニュー" aria-expanded={open} aria-controls="nav-menu" onClick={() => toggle('top')}>
         <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-          {open ? <path d="M5 5l14 14M19 5L5 19" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+          {open && from === 'top' ? <path d="M5 5l14 14M19 5L5 19" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+        </svg>
+      </button>
+      <button className="nav-fab" aria-label="メニュー" aria-expanded={open} aria-controls="nav-menu" onClick={() => toggle('fab')}>
+        <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+          {open && from === 'fab' ? <path d="M5 5l14 14M19 5L5 19" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
         </svg>
       </button>
       {open && <div className="nav-scrim" onClick={() => setOpen(false)} />}
-      <nav id="nav-menu" className={open ? 'nav-menu open' : 'nav-menu'}>
+      <nav id="nav-menu" className={`nav-menu${open ? ' open' : ''}${from === 'fab' ? ' from-fab' : ''}`}>
         {MENU.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}
       </nav>
     </header>
