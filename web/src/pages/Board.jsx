@@ -26,6 +26,7 @@ export function BoardView({ state, picks, compact = false, myId = null }) {
   const teamById = Object.fromEntries(state.teams.map((t) => [t.id, t]));
   const sp = picks.filter((p) => p.session_id === cur.id);
   const rounds = Math.max(cur.current_round || 1, ...sp.map((p) => p.round), 1);
+  const fin = new Set(cur.finished || []);
   const cell = (r, tid) => sp.find((p) => p.round === r && p.season_team_id === tid);
   return (
     <div className={compact ? 'board-compact' : ''}>
@@ -47,8 +48,8 @@ export function BoardView({ state, picks, compact = false, myId = null }) {
                 {order.map((id) => {
                   const p = cell(r, id);
                   const now = cur.status === 'active' && cur.current_round === r && cur.current_team_id === id;
-                  return <td key={id} className={`${now ? 'now' : ''}${id === myId ? ' me' : ''}`.trim()} style={p?.player_name ? { background: posColor(p.position, p.position === '投手' ? roleOf(stats, p.player_id) : '') } : {}}>
-                    {p ? (p.player_name ? `${p.player_name}` : 'パス') : now ? '指名中…' : ''}
+                  return <td key={id} className={`${now ? 'now' : ''}${!p && !now && fin.has(id) ? ' fin' : ''}${id === myId ? ' me' : ''}`.trim()} style={p?.player_name ? { background: posColor(p.position, p.position === '投手' ? roleOf(stats, p.player_id) : '') } : {}}>
+                    {p ? (p.player_name ? `${p.player_name}` : 'パス') : now ? '指名中…' : fin.has(id) ? '選択終了' : ''}
                   </td>;
                 })}
               </tr>

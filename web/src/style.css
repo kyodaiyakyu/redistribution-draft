@@ -192,3 +192,6 @@ body.busy button{cursor:progress;transition:opacity .1s .25s;opacity:.6}
 .mr-sum{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline}
 .mr-sum b{font-size:16px}
 .mr-grp h3{margin:14px 0 6px}
+
+/* 指名表: 選択終了したチームの空きマス */
+td.fin{background:#d3d3d3!important;color:#555;font-weight:700}

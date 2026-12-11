@@ -81,6 +81,9 @@ app.get('/api/state', async (c) => {
       counts_shihaka_limit, max_rounds, time_limit_min, queue_time_limit_min, status, current_round, current_pos, current_team_id,
       turn_started_at, deadline_at, paused_remaining_ms FROM draft_sessions WHERE season_id = ? ORDER BY seq`).bind(season.id).all();
   for (const s of sessions) s.order = await getBaseOrder(db, s.id);
+  // 選択終了したチーム（指名表にグレーで表示する）。指名の記録が増えない変化なので /api/state で配る
+  const fin = sessions.length ? (await db.prepare(`SELECT session_id, season_team_id FROM team_session_states WHERE finished = 1 AND session_id IN (${sessions.map(() => '?').join(',')})`).bind(...sessions.map((x) => x.id)).all()).results : [];
+  for (const s of sessions) s.finished = fin.filter((f) => f.session_id === s.id).map((f) => f.season_team_id);
   const { stats, pickVersion } = await getSeasonAggregates(db, season.id, sessions, teams);
   const { salary_cap, shihaka_limit, night_pause_enabled, night_pause_start, night_pause_end, reminder_before_min } = season;
   return c.json({ season: { id: season.id, year: season.year, name: season.name, status: season.status, salary_cap, shihaka_limit, night_pause_enabled, night_pause_start, night_pause_end, reminder_before_min }, teams, sessions, stats, pickVersion, now: now() });
