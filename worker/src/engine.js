@@ -308,13 +308,21 @@ export async function processTimeouts(db, nowMs) {
     const deadline = Date.parse(s.deadline_at);
     if (deadline <= nowMs) {
       try { out.push(await handleTimeout(db, s, nowMs)); } catch (e) { console.error('timeout error', e); }
-    } else if (!s.reminded_at && season.reminder_before_min > 0 && deadline - nowMs <= season.reminder_before_min * 60000) {
+    } else {
+      // メンション付きの締切前リマインドは「残り1時間」「残り30分」の2回（手番の開始時の通知と合わせて3回）。
+      // reminded_at には送信済みの段階('60' / '30')を入れる。制限時間がその段階以下の手番では送らない（手番の通知と同時になるため）
+      const total = deadline - Date.parse(s.turn_started_at || s.deadline_at);
+      const remain = deadline - nowMs;
+      // 旧形式(送信時刻)が入っている手番は60分の段階を送信済みとみなす
+      const stage = remain <= 30 * 60000 && s.reminded_at !== '30' && total > 30 * 60000 ? 30
+        : remain > 30 * 60000 && remain <= 60 * 60000 && !s.reminded_at && total > 60 * 60000 ? 60 : 0;
+      if (!stage) continue;
       const t = await teamName(db, s.current_team_id);
-      await db.prepare('UPDATE draft_sessions SET reminded_at = ? WHERE id = ?').bind(iso(nowMs), s.id).run();
+      await db.prepare('UPDATE draft_sessions SET reminded_at = ? WHERE id = ?').bind(String(stage), s.id).run();
       await queueNotification(db, {
-        kind: 'remind', dedupeKey: `remind:${s.id}:${s.current_round}:${s.current_team_id}`,
+        kind: 'remind', dedupeKey: `remind:${s.id}:${s.current_round}:${s.current_team_id}:${stage}`,
         sendAfter: nextActiveTime(nowMs, pauseOf(season)), teamId: s.current_team_id,
-        text: `【${s.label}】${t.name} の締切が近づいています（${fmtJst(deadline)}）`,
+        text: `【${s.label}】${t.name} の締切まで残り${stage === 60 ? '1時間' : '30分'}です（締切 ${fmtJst(deadline)}）`,
       });
     }
   }
@@ -445,7 +453,7 @@ export async function voidAndRedo(db, pickId, actor, nowMs) {
   for (const x of [pick, ...later]) {
     stmts.push(db.prepare('UPDATE picks SET voided = 1 WHERE id = ?').bind(x.id));
     // やり直した手番の通知が「送信済みの重複」として握りつぶされないよう、この手番の指名・自動・リマインド通知の記録を消す
-    stmts.push(db.prepare('DELETE FROM notification_logs WHERE dedupe_key IN (?, ?, ?)').bind(`pick:${session.id}:${x.round}:${x.season_team_id}`, `auto:${session.id}:${x.round}:${x.season_team_id}`, `remind:${session.id}:${x.round}:${x.season_team_id}`));
+    stmts.push(db.prepare('DELETE FROM notification_logs WHERE dedupe_key IN (?, ?, ?, ?, ?)').bind(`pick:${session.id}:${x.round}:${x.season_team_id}`, `auto:${session.id}:${x.round}:${x.season_team_id}`, `remind:${session.id}:${x.round}:${x.season_team_id}`, `remind:${session.id}:${x.round}:${x.season_team_id}:60`, `remind:${session.id}:${x.round}:${x.season_team_id}:30`));
     if (x.method === 'pass_limit') {
       stmts.push(db.prepare(`UPDATE team_session_states SET finished = 0, finished_reason = NULL WHERE session_id = ? AND season_team_id = ? AND finished_reason = 'limit70'`).bind(session.id, x.season_team_id));
     }
