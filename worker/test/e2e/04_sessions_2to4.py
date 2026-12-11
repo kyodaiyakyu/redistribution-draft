@@ -6,7 +6,6 @@ def sess(sid): return [x for x in call('GET','/api/state')[1]['sessions'] if x['
 pickS=lambda sid,t,pid: call('POST',f'/api/sessions/{sid}/pick',tok[t],{'season_player_id':pid})
 print(adm('POST',f'/sessions/{s2}/start',{}))
 s=sess(s2); check('②は入札なしで1巡目から昇順開始',s['status']=='active' and s['current_round']==1 and s['current_team_id']==1,s)
-r=pickS(s2,1,und('redistribution','shihaka')[0]['id']); check('②で支配下は指名不可',r[0]!=200,r)
 r=pickS(s2,1,und('newcomer','ikusei')[0]['id']); check('②で新人育成は指名不可',r[0]!=200,r)
 order=[]
 for i in range(12):

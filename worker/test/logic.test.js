@@ -93,7 +93,8 @@ describe('手動指名チェック', () => {
   it('指名済み', () => expect(validateManualPick({ ...p, drafted: true }, { shihakaCount: 0, salaryUsed: 0 }, rules)).toMatch('既に'));
   it('キャップ超過', () => expect(validateManualPick(p, { shihakaCount: 0, salaryUsed: 950 }, rules)).toMatch('キャップ'));
   it('70人超過', () => expect(validateManualPick(p, { shihakaCount: 70, salaryUsed: 0 }, rules)).toMatch('70'));
-  it('対象外', () => expect(validateManualPick({ ...p, roster_class: 'ikusei' }, { shihakaCount: 0, salaryUsed: 0 }, rules)).toMatch('できない'));
+  it('対象外（再分配/新加入が違う）', () => expect(validateManualPick({ ...p, pool: 'newcomer' }, { shihakaCount: 0, salaryUsed: 0 }, rules)).toMatch('できない'));
+  it('支配下・育成のどちらも指名できる', () => expect(validateManualPick({ ...p, roster_class: 'ikusei' }, { shihakaCount: 0, salaryUsed: 0 }, rules)).toBeNull());
 });
 
 describe('1位入札集計・名寄せ', () => {

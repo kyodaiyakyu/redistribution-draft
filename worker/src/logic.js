@@ -124,7 +124,7 @@ export function decideAutoAction(queue, team, rules) {
 export function validateManualPick(player, team, rules) {
   if (!player) return '選手が見つかりません';
   if (player.drafted) return 'この選手は既に指名されています';
-  if (player.pool !== rules.pool || player.roster_class !== rules.roster_class) return 'このセッションでは指名できない選手です';
+  if (player.pool !== rules.pool) return 'このセッションでは指名できない選手です';
   if (rules.countsLimit && team.shihakaCount + 1 > rules.limit) return `支配下${rules.limit}人枠を超えるため指名できません（選択終了してください）`;
   if (rules.capApplies && team.salaryUsed + (player.salary || 0) > rules.cap) return 'サラリーキャップを超えるため指名できません';
   return null;

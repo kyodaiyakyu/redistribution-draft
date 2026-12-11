@@ -130,7 +130,7 @@ function Checklist({ state, players, setTab }) {
 function TurnPanel({ s, state, players, run, A, setMsg }) {
   const [min, setMin] = useState(60); const [tid, setTid] = useState('');
   const teamName = (id) => state.teams.find((t) => t.id === id)?.name || '-';
-  const avail = players.filter((p) => !p.drafted_by && p.pool === s.pool && p.roster_class === s.roster_class && p.status === 'active');
+  const avail = players.filter((p) => !p.drafted_by && p.pool === s.pool && p.status === 'active');
   return (<div className="card" style={s.status === 'active' ? { borderColor: '#1d5139' } : {}}>
     <div className="row"><b>{s.label}</b><span className="badge">{STATUS_JA[s.status] || s.status}</span>
       {s.status === 'pending' && <button onClick={() => confirm(`${s.label}を開始しますか？`) && run(() => A(`/sessions/${s.id}/start`, {}), '開始しました')}>開始</button>}
@@ -177,7 +177,7 @@ function PicksPanel({ state, picks, players, run, A }) {
           <button className="sub" onClick={() => confirm(`${tn(p.season_team_id)}の ${p.player_name} の指名を取り消します。よろしいですか？`) && run(() => A(`/picks/${p.id}/void`, {}), '取り消しました')}>取消</button>
           <button className="sub" onClick={() => setRep(rep === p.id ? null : p.id)}>差替</button></>}</td></tr>))}</tbody></table></div>
     {picks.length > n && <button className="sub" onClick={() => setN(n + 30)}>さらに表示</button>}
-    {rep && (() => { const p = picks.find((x) => x.id === rep); const ss = label[p?.session_id]; const avail = players.filter((x) => !x.drafted_by && x.pool === ss?.pool && x.roster_class === ss?.roster_class && x.status === 'active');
+    {rep && (() => { const p = picks.find((x) => x.id === rep); const ss = label[p?.session_id]; const avail = players.filter((x) => !x.drafted_by && x.pool === ss?.pool && x.status === 'active');
       return (<div className="row" style={{ marginTop: 8 }}><b>{p.player_name} の差替先:</b>
         <PlayerPicker players={avail} buttonText="差し替える" onPick={(id) => confirm('差し替えますか？') && run(async () => { await A(`/picks/${p.id}/replace`, { season_player_id: id }); setRep(null); }, '差し替えました')} /></div>); })()}
   </div>);

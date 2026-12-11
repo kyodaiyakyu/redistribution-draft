@@ -62,7 +62,7 @@ export default function Play() {
     {view === 'board' && <BoardView state={state} picks={picks} compact myId={myId} />}
     {view === 'mine' && <MyRoster state={state} picks={picks} players={players} stats={stats} myId={myId} />}
     {view === 'pick' && (!active ? <p>進行中のセッションはありません。</p> : (<>
-      <PlayerBrowser list={players} stats={stats} year={year} lockPool={active.pool} lockCls={active.roster_class} defaultOnly maxHeight="60vh"
+      <PlayerBrowser list={players} stats={stats} year={year} lockPool={active.pool} defaultOnly maxHeight="60vh"
         actions={(p) => (<>
           {bidding && <button onClick={() => run(() => api(`/api/sessions/${active.id}/bid`, { method: 'POST', body: { season_player_id: p.id } }), `${p.name}に入札しました`)}>入札</button>}
           {myTurn && <button onClick={() => confirm(`${p.name} を指名しますか？`) && run(() => api(`/api/sessions/${active.id}/pick`, { method: 'POST', body: { season_player_id: p.id } }), `${p.name}を指名しました`)}>指名</button>}

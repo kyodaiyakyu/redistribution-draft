@@ -320,8 +320,8 @@ app.put('/api/sessions/:id/queue', requireTeam, async (c) => {
   const ids = (await c.req.json()).map(Number).slice(0, 300);
   const stmts = [db.prepare('DELETE FROM queue_entries WHERE session_id = ? AND season_team_id = ?').bind(sessionId, a.season_team_id)];
   ids.forEach((id, i) => stmts.push(db.prepare(`INSERT OR IGNORE INTO queue_entries (session_id, season_team_id, season_player_id, priority)
-    SELECT ?, ?, sp.id, ? FROM season_players sp WHERE sp.id = ? AND sp.season_id = ? AND sp.pool = ? AND sp.roster_class = ?`)
-    .bind(sessionId, a.season_team_id, i, id, session.season_id, session.pool, session.roster_class)));
+    SELECT ?, ?, sp.id, ? FROM season_players sp WHERE sp.id = ? AND sp.season_id = ? AND sp.pool = ?`)
+    .bind(sessionId, a.season_team_id, i, id, session.season_id, session.pool)));
   await db.batch(stmts);
   return c.json({ ok: true });
 });

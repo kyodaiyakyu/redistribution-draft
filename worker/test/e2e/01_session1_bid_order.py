@@ -36,13 +36,11 @@ for i in range(1,13):
     r=call('POST',f'/api/sessions/{s1}/bid',tok[i],{'season_player_id':byname[f'再支{i-1:02d}']}); 
 check('bid ok',r[0]==200,r)
 r=call('POST',f'/api/sessions/{s1}/bid',tok[1],{'season_player_id':byname['新支00']}); check('新加入は①で入札不可',r[0]!=200,r)
-r=call('POST',f'/api/sessions/{s1}/bid',tok[1],{'season_player_id':byname['再育00']}); check('育成は①で入札不可',r[0]!=200,r)
 r=adm('POST',f'/sessions/{s1}/bids/close',{}); print(r)
 s=call('GET','/api/state')[1]['sessions'][0]; check('round2 active order1',s['status']=='active' and s['current_round']==2 and s['current_team_id']==1,s)
 # 手番外/新人/育成の指名
 r=call('POST',f'/api/sessions/{s1}/pick',tok[2],{'season_player_id':byname['再支20']}); check('手番外拒否',r[0]!=200,r)
 r=call('POST',f'/api/sessions/{s1}/pick',tok[1],{'season_player_id':byname['新支01']}); check('新人は①で指名不可',r[0]!=200,r)
-r=call('POST',f'/api/sessions/{s1}/pick',tok[1],{'season_player_id':byname['再育01']}); check('育成は①で指名不可',r[0]!=200,r)
 # キャップ: 3000。チーム1の入札選手=再支00(100万)。高額(再支09=1000)を3人で超過させたい
 stt=call('GET','/api/state')[1]['stats']; print('team1 stats',stt['1'])
 hi=[byname[f'再支{n:02d}'] for n in (19,29,39,49,59)]  # 各1000
