@@ -65,6 +65,7 @@ export default function Players() {
   const [tab, setTab] = useState('pitcher'); // pitcher / batter
   const [level, setLevel] = useState('first');
   const [role, setRole] = useState('');
+  const [bpos, setBpos] = useState(''); // 野手の守備位置
   const [sort, setSort] = useState({ key: 'salary', dir: -1 });
   const [pick, setPick] = useState({ pitching: loadCols('pitching'), batting: loadCols('batting') }); // 選んだ表示項目（nullは標準）
   const [panel, setPanel] = useState(false);
@@ -125,11 +126,12 @@ export default function Players() {
     let r = list.filter((p) => (tab === 'pitcher' ? isP(p) : !isP(p)) && (!only || !p.drafted_by) && (!nq || p.name.replace(/\s/g, '').includes(nq))
       && (!team || p.npb_team_code === team) && (!cls || p.roster_class === cls) && (!pool || p.pool === pool)
       && (tab !== 'pitcher' || !role || roleOf(stats, p.player_id) === role)
+      && (tab !== 'batter' || !bpos || p.position === bpos)
       && (!act || inRange(stats[`${p.player_id}|${level}|${kind}`])));
     const get = (p) => (sort.key === 'salary' ? p.salary : sort.key === 'name' ? p.name : sort.key === 'role' ? ROLES.indexOf(roleOf(stats, p.player_id)) : sortVal(sort.key === 'OPS' ? opsOf(stats[`${p.player_id}|${level}|${kind}`]) : stats[`${p.player_id}|${level}|${kind}`]?.[sort.key], sort.key));
     r = [...r].sort((a, b) => { const x = get(a), y = get(b); return (x > y ? 1 : x < y ? -1 : 0) * sort.dir; });
     return r;
-  }, [list, tab, only, q, team, cls, pool, sort, stats, level, kind, role, range, dataMax]);
+  }, [list, tab, only, q, team, cls, pool, sort, stats, level, kind, role, bpos, range, dataMax]);
 
   if (!list) return <p>読み込み中…</p>;
   const th = (key, label) => (<th key={key} style={{ cursor: 'pointer' }} onClick={() => setSort((s) => ({ key, dir: s.key === key ? -s.dir : -1 }))}>{label}{sort.key === key ? (sort.dir < 0 ? ' ▼' : ' ▲') : ''}</th>);
@@ -148,7 +150,7 @@ export default function Players() {
         <select aria-label="球団" value={team} onChange={(e) => setTeam(e.target.value)}><option value="">全球団</option>{Object.entries(TEAMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         <select aria-label="支配下・育成" value={cls} onChange={(e) => setCls(e.target.value)}><option value="">支配下+育成</option><option value="shihaka">支配下</option><option value="ikusei">育成</option></select>
         <select aria-label="再分配・新加入" value={pool} onChange={(e) => setPool(e.target.value)}><option value="">再分配+新加入</option><option value="redistribution">再分配</option><option value="newcomer">新加入</option></select>
-        {tab === 'pitcher' ? <select aria-label="役割" value={role} onChange={(e) => setRole(e.target.value)}><option value="">先発+中継ぎ+抑え</option>{ROLES.map((r) => <option key={r}>{r}</option>)}</select> : <span />}
+        {tab === 'pitcher' ? <select aria-label="役割" value={role} onChange={(e) => setRole(e.target.value)}><option value="">先発+中継ぎ+抑え</option>{ROLES.map((r) => <option key={r}>{r}</option>)}</select> : <select aria-label="ポジション" value={bpos} onChange={(e) => setBpos(e.target.value)}><option value="">全ポジション</option>{['捕手', '内野手', '外野手'].map((x) => <option key={x}>{x}</option>)}</select>}
       </div>
       <label className="pf-check"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> 未指名のみ表示</label>
       <RangeSlider label={tab === 'pitcher' ? '投球回' : '打席数'} unit={tab === 'pitcher' ? '回' : '打席'} max={dataMax} step={step} value={range[tab] || [0, dataMax]}
