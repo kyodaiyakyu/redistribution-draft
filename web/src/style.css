@@ -177,3 +177,18 @@ body.busy button{cursor:progress;transition:opacity .1s .25s;opacity:.6}
   table{margin-left:auto;margin-right:auto}
   .scroll{margin-left:auto;margin-right:auto}
 }
+
+/* チーム操作画面: 表示の切り替え・指名表(全体表示)・自チームの指名選手 */
+.play-tabs{display:flex;width:100%;margin:14px 0 12px}
+.play-tabs button{flex:1;padding:11px 8px}
+.board-compact .scroll{width:100%;max-height:none}
+.board-compact .scroll table{width:100%;table-layout:fixed;font-size:12px}
+.board-compact .scroll th,.board-compact .scroll td{padding:4px 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board-compact .scroll th:first-child,.board-compact .scroll td:first-child{width:34px;position:sticky;left:0;z-index:1;background:var(--card)}
+.board-compact .scroll thead th{position:sticky;top:0;z-index:2}
+.board-compact th.me{box-shadow:inset 0 -4px 0 #ffd400}
+.board-compact td.me{box-shadow:inset 2px 0 0 #ffd400,inset -2px 0 0 #ffd400}
+@media (max-width:700px){.board-compact .scroll table{min-width:900px}}
+.mr-sum{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline}
+.mr-sum b{font-size:16px}
+.mr-grp h3{margin:14px 0 6px}

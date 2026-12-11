@@ -3,7 +3,7 @@ import { api, posColor, npbStyle } from '../api.js';
 import { ROLES, roleOf } from '../role.js';
 import { opsOf } from '../statCols.js';
 
-const TEAMS = { g: '巨人', t: '阪神', yb: 'DeNA', c: '広島', d: '中日', s: 'ヤクルト', h: 'ソフトバンク', f: '日本ハム', e: '楽天', l: '西武', m: 'ロッテ', bs: 'オリックス', v: 'ハヤテ', a: 'オイシックス' };
+export const TEAMS = { g: '巨人', t: '阪神', yb: 'DeNA', c: '広島', d: '中日', s: 'ヤクルト', h: 'ソフトバンク', f: '日本ハム', e: '楽天', l: '西武', m: 'ロッテ', bs: 'オリックス', v: 'ハヤテ', a: 'オイシックス' };
 const STATUS = { active: '現役', mlb: 'MLB', retired: '引退', other: 'その他' };
 // 標準の表示項目
 const BAT = ['試合', '打席', '打数', '安打', '本塁打', '打点', '盗塁', '四球', '三振', '打率', '出塁率', '長打率'];
@@ -53,15 +53,19 @@ function RangeSlider({ label, unit, max, step, value, onChange, onReset, active 
   );
 }
 
-export default function Players() {
-  const [list, setList] = useState(null);
-  const [stats, setStats] = useState({});
-  const [year, setYear] = useState(null);
+/** 選手の絞り込み・成績表示つき一覧。チーム操作画面にも埋め込める（list/stats/yearを渡すと自分では読み込まない。lockPool/lockClsで対象を固定、actionsで操作ボタンの列を足す） */
+export function PlayerBrowser({ list: listP, stats: statsP, year: yearP, lockPool, lockCls, defaultOnly, actions, maxHeight = '75vh' }) {
+  const [listS, setList] = useState(null);
+  const [statsS, setStats] = useState({});
+  const list = listP ?? listS;
+  const stats = statsP ?? statsS;
+  const [yearS, setYear] = useState(null);
+  const year = yearP ?? yearS;
   const [q, setQ] = useState('');
-  const [only, setOnly] = useState(false);
+  const [only, setOnly] = useState(!!defaultOnly);
   const [team, setTeam] = useState('');
-  const [cls, setCls] = useState('');
-  const [pool, setPool] = useState('');
+  const [cls0, setCls] = useState('');
+  const [pool0, setPool] = useState('');
   const [tab, setTab] = useState('pitcher'); // pitcher / batter
   const [level, setLevel] = useState('first');
   const [role, setRole] = useState('');
@@ -69,10 +73,12 @@ export default function Players() {
   const [sort, setSort] = useState({ key: 'salary', dir: -1 });
   const [pick, setPick] = useState({ pitching: loadCols('pitching'), batting: loadCols('batting') }); // 選んだ表示項目（nullは標準）
   const [panel, setPanel] = useState(false);
+  const poolX = lockPool || pool0; const clsX = lockCls || cls0;
   const [range, setRange] = useState({ pitcher: null, batter: null }); // 打席数・投球回のスライダー範囲 [下限, 上限]（nullは絞り込まない）
   useEffect(() => { setSort({ key: 'salary', dir: -1 }); }, [tab]); // 投手と野手で項目が違うので、切り替えたら年俸順に戻す
 
   useEffect(() => {
+    if (listP) return undefined;
     (async () => {
       try {
         const [pl, st] = await Promise.all([api('/api/players'), api('/api/state')]);
@@ -124,14 +130,14 @@ export default function Players() {
     const inRange = (d) => { const v = amount(d); return v != null && !Number.isNaN(v) && v >= rg[0] && (rg[1] >= dataMax || v <= rg[1]); };
     const nq = q.replace(/\s/g, '');
     let r = list.filter((p) => (tab === 'pitcher' ? isP(p) : !isP(p)) && (!only || !p.drafted_by) && (!nq || p.name.replace(/\s/g, '').includes(nq))
-      && (!team || p.npb_team_code === team) && (!cls || p.roster_class === cls) && (!pool || p.pool === pool)
+      && (!team || p.npb_team_code === team) && (!clsX || p.roster_class === clsX) && (!poolX || p.pool === poolX)
       && (tab !== 'pitcher' || !role || roleOf(stats, p.player_id) === role)
       && (tab !== 'batter' || !bpos || p.position === bpos)
       && (!act || inRange(stats[`${p.player_id}|${level}|${kind}`])));
     const get = (p) => (sort.key === 'salary' ? p.salary : sort.key === 'name' ? p.name : sort.key === 'role' ? ROLES.indexOf(roleOf(stats, p.player_id)) : sortVal(sort.key === 'OPS' ? opsOf(stats[`${p.player_id}|${level}|${kind}`]) : stats[`${p.player_id}|${level}|${kind}`]?.[sort.key], sort.key));
     r = [...r].sort((a, b) => { const x = get(a), y = get(b); return (x > y ? 1 : x < y ? -1 : 0) * sort.dir; });
     return r;
-  }, [list, tab, only, q, team, cls, pool, sort, stats, level, kind, role, bpos, range, dataMax]);
+  }, [list, tab, only, q, team, clsX, poolX, sort, stats, level, kind, role, bpos, range, dataMax]);
 
   if (!list) return <p>読み込み中…</p>;
   const th = (key, label) => (<th key={key} style={{ cursor: 'pointer' }} onClick={() => setSort((s) => ({ key, dir: s.key === key ? -s.dir : -1 }))}>{label}{sort.key === key ? (sort.dir < 0 ? ' ▼' : ' ▲') : ''}</th>);
@@ -148,8 +154,8 @@ export default function Players() {
       <input className="pf-search" type="search" placeholder="選手名で検索" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="pf-grid">
         <select aria-label="球団" value={team} onChange={(e) => setTeam(e.target.value)}><option value="">全球団</option>{Object.entries(TEAMS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <select aria-label="支配下・育成" value={cls} onChange={(e) => setCls(e.target.value)}><option value="">支配下+育成</option><option value="shihaka">支配下</option><option value="ikusei">育成</option></select>
-        <select aria-label="再分配・新加入" value={pool} onChange={(e) => setPool(e.target.value)}><option value="">再分配+新加入</option><option value="redistribution">再分配</option><option value="newcomer">新加入</option></select>
+        {!lockCls && <select aria-label="支配下・育成" value={cls0} onChange={(e) => setCls(e.target.value)}><option value="">支配下+育成</option><option value="shihaka">支配下</option><option value="ikusei">育成</option></select>}
+        {!lockPool && <select aria-label="再分配・新加入" value={pool0} onChange={(e) => setPool(e.target.value)}><option value="">再分配+新加入</option><option value="redistribution">再分配</option><option value="newcomer">新加入</option></select>}
         {tab === 'pitcher' ? <select aria-label="役割" value={role} onChange={(e) => setRole(e.target.value)}><option value="">先発+中継ぎ+抑え</option>{ROLES.map((r) => <option key={r}>{r}</option>)}</select> : <select aria-label="ポジション" value={bpos} onChange={(e) => setBpos(e.target.value)}><option value="">全ポジション</option>{['捕手', '内野手', '外野手'].map((x) => <option key={x}>{x}</option>)}</select>}
       </div>
       <label className="pf-check"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> 未指名のみ表示</label>
@@ -193,12 +199,14 @@ export default function Players() {
       <p className="cp-note">この端末に保存されます。投手と野手で別々に選べます。英字の項目はExcel（会誌用）の名称のままで、%の項目は百分率です。</p>
     </div>)}
     {!hasStats && <p className="err">成績データが未取込です（管理画面の「成績データ取込」）。</p>}
-    <div className="scroll" style={{ maxHeight: '75vh' }}><table><thead><tr>
-      {th('name', '選手')}<th>元球団</th><th>区分</th><th>守備</th>{tab === 'pitcher' && th('role', '役割(推定)')}{th('salary', '年俸(万)')}<th>状態</th><th>指名</th>
+    <div className="scroll" style={{ maxHeight }}><table><thead><tr>
+      {th('name', '選手')}{actions && <th>操作</th>}<th>元球団</th><th>区分</th><th>守備</th>{tab === 'pitcher' && th('role', '役割(推定)')}{th('salary', '年俸(万)')}<th>状態</th><th>指名</th>
       {cols.map((c) => th(c, c))}</tr></thead>
       <tbody>{rows.map((p) => { const s = stats[`${p.player_id}|${level}|${kind}`]; return (<tr key={p.id}>
-        <td style={pc(p)}>{p.name}</td><td style={npbStyle(p.npb_team_code)}>{TEAMS[p.npb_team_code] || p.npb_team_code || ''}</td><td>{p.pool === 'newcomer' ? '新加入' : '再分配'}/{p.roster_class === 'ikusei' ? '育成' : '支配下'}</td>
+        <td style={pc(p)}>{p.name}</td>{actions && <td><div className="row" style={{ flexWrap: 'nowrap' }}>{actions(p)}</div></td>}<td style={npbStyle(p.npb_team_code)}>{TEAMS[p.npb_team_code] || p.npb_team_code || ''}</td><td>{p.pool === 'newcomer' ? '新加入' : '再分配'}/{p.roster_class === 'ikusei' ? '育成' : '支配下'}</td>
         <td>{p.position}</td>{tab === 'pitcher' && <td>{roleOf(stats, p.player_id)}</td>}<td>{p.salary}</td><td>{STATUS[p.status] || p.status}</td><td>{p.drafted_by ? '済' : ''}</td>
         {cols.map((c) => <td key={c}>{c === 'OPS' ? (s ? opsOf(s) : '') : (s?.[c] ?? '')}</td>)}</tr>); })}</tbody></table></div>
   </>);
 }
+
+export default function Players() { return <PlayerBrowser />; }
