@@ -68,6 +68,23 @@ function AnnounceCard({ team, short, color, name, pos, from }) {
   </div>);
 }
 
+// 1回目の入札の結果を4×3で並べた一覧（左上が指名表の先頭のチーム、右下が最後のチーム）。下の帯はKBS
+function BidGrid({ order, teamById, bids }) {
+  const cnt = {}; bids.forEach((b) => { cnt[b.season_player_id] = (cnt[b.season_player_id] || 0) + 1; });
+  const tag = (b) => (b.result === 'lost' ? '外れ' : b.result === 'pending' ? '抽選' : cnt[b.season_player_id] > 1 ? '獲得' : '単独');
+  return (<div className="live-grid">
+    <div className="bg-cells">{order.map((t) => {
+      const team = teamById[t]; const b = bids.find((x) => x.season_team_id === t);
+      return (<div className="bg-cell" key={t}>
+        <div className="bg-top"><span className="lc-logo" style={{ background: team?.color || '#1d5139' }}>{team?.short_name || [...(team?.name || '')].slice(0, 2).join('')}</span><span className="bg-team">{team?.name}</span>{b && <span className="bg-tag">{tag(b)}</span>}</div>
+        {b ? (<><div className="bg-name" style={{ fontSize: `${[...b.player_name].length <= 5 ? 3.4 : [...b.player_name].length <= 8 ? 2.7 : 1.7}cqw` }}>{b.player_name}</div>
+          <div className="bg-info">{b.position}</div><div className="bg-info">{TEAMS[b.npb_team_code] || ''}</div></>) : <div className="bg-info">指名なし</div>}
+      </div>);
+    })}</div>
+    <KbsMark className="bg-kbs" />
+  </div>);
+}
+
 // 大画面向けのライブ表示（通話しながら全員で眺める用）
 export default function Live() {
   const { state, picks, error } = useDraft((s) => (!s ? 3000 : s.sessions?.some((x) => x.status === 'active' || x.status === 'bidding') ? 5000 : 30000));
@@ -75,6 +92,7 @@ export default function Live() {
   const [tick, setTick] = useState(0);
   const [reveal, setReveal] = useState(null); // 1位入札の結果発表 {items:[{teamId,bid,n}], idx}
   const [lastBids, setLastBids] = useState(null); // 直近の入札ラウンド（再生用）
+  const [bidRounds, setBidRounds] = useState(null); // 入札ラウンドの一覧 {sid, rounds}（1回目の結果の一覧表示用）
   const watching = useRef(false); // 入札受付中を見ていた（締切の瞬間を検出する）
   const stateRef = useRef(null);
   const [shown, setShown] = useState(null); // 発表カードに出している指名のid
@@ -106,6 +124,7 @@ export default function Live() {
       if (dead) return;
       const r = info.rounds[info.rounds.length - 1];
       if (!r) return;
+      setBidRounds({ sid: bidSid, rounds: info.rounds });
       if (r.status === 'open') { watching.current = true; setLastBids(null); return; }
       setLastBids({ sid: bidSid, round: r });
       if (watching.current) { watching.current = false; setReveal(buildReveal(bidSid, r)); } // 締切の瞬間に発表を始める
@@ -159,9 +178,12 @@ export default function Live() {
   const team = teamById[cur.current_team_id];
   const remain = cur.status === 'active' && cur.deadline_at ? Date.parse(cur.deadline_at) - serverNow : null;
   // 1位入札の受付中・結果発表中は、1巡目の指名（入札結果）を隠す
-  const hideR1 = !!cur.has_first_round_bid && (cur.status === 'bidding' || !!reveal);
+  const hideR1 = !!cur.has_first_round_bid && ((cur.status === 'bidding' && !(bidRounds && bidRounds.sid === cur.id && bidRounds.rounds[0]?.status !== 'open')) || !!reveal);
   const recent = [...picks].filter((p) => p.session_id === cur.id && !(hideR1 && p.round === 1)).sort((a, b) => b.id - a.id).slice(0, 8);
   const next = upcoming(cur, 4);
+  // 1回目の入札が終わってから、2回目の入札が締め切られるまでは、1回目の結果を一覧で出しておく
+  const br = bidRounds && bidRounds.sid === cur.id ? bidRounds.rounds : null;
+  const gridShow = !reveal && !!br && cur.status === 'bidding' && br[0]?.status !== 'open' && !!br[0]?.bids?.length && (br.length === 1 || br[1].status === 'open');
   const shownPick = shown != null ? picks.find((p) => p.id === shown) : null;
   // 指名発表カード: クリックで選んだ指名、なければ直近の指名（パスは除く）
   const headline = {
@@ -199,7 +221,8 @@ export default function Live() {
     })()}
     {!reveal && lastBids && lastBids.round.bids?.length > 0 && <div><button className="sub" onClick={() => setReveal(buildReveal(lastBids.sid, lastBids.round))}>1位入札の結果発表を再生</button></div>}
     {fs && !reveal && <div className="live-mini" style={team ? { color: team.color && '#fff' } : {}}>{headline}{sub ? `　${sub}` : ''}{cur.status === 'active' && remain != null ? `　${remain <= 0 ? '時間切れ処理中…' : fmtRemain(remain)}` : ''}</div>}
-    {!reveal && (<div className="live-stage">
+    {gridShow && <BidGrid order={cur.order || []} teamById={teamById} bids={br[0].bids} />}
+    {!reveal && !gridShow && (<div className="live-stage">
       <div className="stage-layer" style={{ opacity: phase === 'kbs' || !shownPick ? 1 : 0 }}><div className="live-card lc-kbsscreen"><KbsMark className="lc-kbs" /></div></div>
       {shownPick && <div className="stage-layer" style={{ opacity: phase === 'card' ? 1 : 0 }}>
         <AnnounceCard color={teamById[shownPick.season_team_id]?.color} short={teamById[shownPick.season_team_id]?.short_name} team={teamById[shownPick.season_team_id]?.name} name={shownPick.player_name} pos={shownPick.position} from={TEAMS[shownPick.npb_team_code] || ''} /></div>}

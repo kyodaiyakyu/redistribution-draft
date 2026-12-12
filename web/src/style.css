@@ -257,3 +257,17 @@ table.lt select{width:100%;max-width:100%;box-sizing:border-box}
 .live-card .lc-team{color:#111;display:flex;align-items:center;gap:2cqw;font-size:4.8cqw}
 .lc-logo{display:inline-flex;align-items:center;justify-content:center;min-width:9cqw;height:7.4cqw;padding:0 1.4cqw;border-radius:.8cqw;color:#fff;font-weight:900;font-size:4cqw;letter-spacing:.02em;white-space:nowrap;line-height:1}
 .live-card .lc-ad,.lc-kbs{letter-spacing:0}
+
+/* 1回目の入札結果の一覧（4×3） */
+.live-grid{container-type:inline-size;width:min(100%,1100px,calc((100vh - 200px) * 1.55));margin:14px auto;background:#fff;color:#111;border-radius:8px;padding:2.2cqw 2.4cqw 0;flex:none;display:flex;flex-direction:column}
+.bg-cells{display:grid;grid-template-columns:repeat(4,1fr);gap:1.4cqw}
+.bg-cell{border:1px solid #d6dbe0;border-radius:4px;padding:1.1cqw 1.4cqw 1.2cqw;display:flex;flex-direction:column;min-width:0}
+.bg-top{display:flex;align-items:center;gap:.8cqw;white-space:nowrap}
+.bg-top .lc-logo{min-width:3.6cqw;height:2.6cqw;font-size:1.5cqw;padding:0 .5cqw;border-radius:.4cqw}
+.bg-team{font-size:1.5cqw;font-weight:700;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bg-tag{margin-left:auto;color:#d6001c;font-size:1.3cqw;font-weight:700}
+.bg-name{font-weight:700;letter-spacing:.06em;margin:1.2cqw 0 .8cqw 1.6cqw;white-space:nowrap}
+.bg-info{font-size:1.6cqw;color:#333;margin-left:1.6cqw;line-height:1.35}
+.bg-kbs{display:flex;align-items:center;justify-content:center;height:9cqw;color:#d6001c;font-family:"Arial Black","Helvetica Neue",Arial,"Hiragino Sans",sans-serif;font-weight:900;font-style:italic;-webkit-text-stroke:.045em #d6001c;paint-order:stroke fill;font-size:7cqw;line-height:1;letter-spacing:0;margin-top:1.4cqw}
+.live-fs-reveal .live-grid{width:min(100%,calc((100vh - 230px) * 1.55))}
+.bg-cell{padding:.9cqw 1.4cqw .9cqw}.bg-name{margin:.7cqw 0 .5cqw 1.6cqw}.bg-info{font-size:1.5cqw;line-height:1.25}.bg-team{font-size:1.4cqw}
