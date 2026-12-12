@@ -49,6 +49,8 @@ export default function Live() {
   const [lastBids, setLastBids] = useState(null); // 直近の入札ラウンド（再生用）
   const watching = useRef(false); // 入札受付中を見ていた（締切の瞬間を検出する）
   const stateRef = useRef(null);
+  const [announce, setAnnounce] = useState(null); // 全画面中、新しい指名が入ったら発表カードを大きく出す(指名のid)
+  const seenPick = useRef(null);
   const [fs, setFs] = useState(false); // 全画面表示中
   const [pinned, setPinned] = useState(null); // 最近の指名をクリックして発表カードに表示する指名
   const offset = useRef(0);
@@ -83,6 +85,19 @@ export default function Live() {
     return () => { dead = true; clearInterval(t); };
   }, [bidSid, bidStatus]);
   useEffect(() => {
+    if (!state || !picks) return;
+    // 1位入札の結果（入札があるセッションの1巡目）は結果発表で出すので、ここでは対象外
+    const ok = picks.filter((p) => p.player_name && !(p.round === 1 && state.sessions.find((x) => x.id === p.session_id)?.has_first_round_bid));
+    const mx = ok.reduce((m, p) => Math.max(m, p.id), 0);
+    if (seenPick.current == null) { seenPick.current = mx; return; } // 開いた時点の指名では出さない
+    if (mx > seenPick.current) { seenPick.current = mx; if (document.fullscreenElement) setAnnounce(mx); }
+  }, [picks, state]);
+  useEffect(() => {
+    if (announce == null) return undefined;
+    const t = setTimeout(() => setAnnounce(null), 12000);
+    return () => clearTimeout(t);
+  }, [announce]);
+  useEffect(() => {
     if (!reveal) return undefined;
     const t = setTimeout(() => setReveal((r) => (r && r.idx + 1 < r.items.length ? { ...r, idx: r.idx + 1 } : null)), 8000);
     return () => clearTimeout(t);
@@ -105,6 +120,7 @@ export default function Live() {
   const hideR1 = !!cur.has_first_round_bid && (cur.status === 'bidding' || !!reveal);
   const recent = [...picks].filter((p) => p.session_id === cur.id && !(hideR1 && p.round === 1)).sort((a, b) => b.id - a.id).slice(0, 8);
   const next = upcoming(cur, 4);
+  const announceCard = announce != null ? picks.find((p) => p.id === announce) : null;
   // 指名発表カード: クリックで選んだ指名、なければ直近の指名（パスは除く）
   const card = recent.find((p) => p.id === pinned) || recent.find((p) => p.player_name);
   const headline = {
@@ -114,7 +130,7 @@ export default function Live() {
   const urgent = remain != null && remain <= 5 * 60 * 1000;
   void tick;
 
-  return (<div className={`live${fs && reveal ? ' live-fs-reveal' : ''}`} ref={root}>
+  return (<div className={`live${fs && (reveal || announce != null) ? ' live-fs-reveal' : ''}`} ref={root}>
     <div className="live-top">
       <span>{state.season.name}</span>
       <b>{cur.label}</b>
@@ -136,7 +152,11 @@ export default function Live() {
       </>);
     })()}
     {!reveal && lastBids && lastBids.round.bids?.length > 0 && <div><button className="sub" onClick={() => setReveal(buildReveal(lastBids.sid, lastBids.round))}>1位入札の結果発表を再生</button></div>}
-    {!reveal && card && <AnnounceCard color={teamById[card.season_team_id]?.color} team={teamById[card.season_team_id]?.name} name={card.player_name} pos={card.position} from={TEAMS[card.npb_team_code] || ''} />}
+    {!reveal && announceCard && (<>
+      <div className="lc-bar"><span>指名発表</span><span><button className="sub" onClick={() => setAnnounce(null)}>閉じる</button></span></div>
+      <AnnounceCard color={teamById[announceCard.season_team_id]?.color} team={teamById[announceCard.season_team_id]?.name} name={announceCard.player_name} pos={announceCard.position} from={TEAMS[announceCard.npb_team_code] || ''} />
+    </>)}
+    {!reveal && !announceCard && card && <AnnounceCard color={teamById[card.season_team_id]?.color} team={teamById[card.season_team_id]?.name} name={card.player_name} pos={card.position} from={TEAMS[card.npb_team_code] || ''} />}
     {next.length > 0 && <div className="live-next"><b>次の手番（予定）</b>{next.map((n, i) => (
       <span key={i} className="live-chip" style={{ background: teamById[n.teamId]?.color || '#1d5139' }}>{n.round !== cur.current_round ? `${n.round}巡 ` : ''}{teamById[n.teamId]?.name}</span>))}</div>}
     <div className="live-feed"><b>最近の指名</b>
