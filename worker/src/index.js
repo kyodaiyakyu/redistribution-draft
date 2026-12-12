@@ -538,6 +538,24 @@ admin.post('/sessions/:id/start', async (c) => {
   return c.json({ ok: true });
 });
 
+// 誤って開始したセッションを「未開始」に戻す（指名・入札が1件もないときだけ）
+admin.post('/sessions/:id/unstart', async (c) => {
+  const db = c.env.DB;
+  const id = Number(c.req.param('id'));
+  const session = await getSession(db, id);
+  if (session.status === 'pending') throw new AppError('このセッションは未開始です');
+  const picks = await db.prepare('SELECT COUNT(*) n FROM picks WHERE session_id = ?').bind(id).first();
+  const bids = await db.prepare('SELECT COUNT(*) n FROM bids WHERE bid_round_id IN (SELECT id FROM bid_rounds WHERE session_id = ?)').bind(id).first();
+  if (picks.n || bids.n) throw new AppError('指名または入札があるため戻せません');
+  await db.batch([
+    db.prepare('DELETE FROM bid_rounds WHERE session_id = ?').bind(id),
+    db.prepare(`UPDATE draft_sessions SET status = 'pending', current_round = 1, current_pos = 0, current_team_id = NULL, deadline_at = NULL WHERE id = ?`).bind(id),
+  ]);
+  await audit(db, 'admin', 'unstart_session', { id });
+  afterWrite(c);
+  return c.json({ ok: true });
+});
+
 admin.post('/sessions/:id/pause', async (c) => {
   const db = c.env.DB;
   const s = await getSession(db, Number(c.req.param('id')));
