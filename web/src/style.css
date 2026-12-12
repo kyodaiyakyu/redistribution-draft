@@ -207,3 +207,9 @@ td.fin{background:#d3d3d3!important;color:#555;font-weight:700}
 /* スタメン表: 列幅を揃える */
 table.lt th,table.lt td{overflow:hidden;text-overflow:ellipsis;padding:5px 4px}
 table.lt select{width:100%;max-width:100%;box-sizing:border-box}
+
+/* ライブ: 指名発表カード（チーム名→選手名→ポジション→元球団） */
+.live-card{background:#fff;color:#111;border-left:14px solid #1d5139;border-radius:6px;padding:28px 44px 34px;margin:14px 0}
+.lc-team{font-size:clamp(22px,3.2vw,40px);font-weight:700}
+.lc-name{font-size:clamp(44px,9vw,120px);font-weight:700;letter-spacing:.08em;line-height:1.15;margin:.35em 0 .3em}
+.lc-info{font-size:clamp(22px,3.2vw,40px);color:#333;line-height:1.5}
