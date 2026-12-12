@@ -69,7 +69,7 @@ export default function Live() {
     const cnt = {}; bids.forEach((b) => { cnt[b.season_player_id] = (cnt[b.season_player_id] || 0) + 1; });
     const items = [...order].reverse().map((t) => bids.find((b) => b.season_team_id === t)).filter(Boolean)
       .map((b) => ({ teamId: b.season_team_id, bid: b, n: cnt[b.season_player_id] }));
-    return items.length ? { items, idx: 0, phase: 'kbs' } : null; // 各カードの前にKBSだけの画面を挟む
+    return items.length ? { items, idx: 0, phase: 'kbs', to: null } : null; // 各カードの前にKBSだけの画面を挟む
   };
   useEffect(() => {
     if (!bidSid) return undefined;
@@ -106,13 +106,16 @@ export default function Live() {
     const t = setTimeout(() => setPhase('kbs'), 12000);
     return () => clearTimeout(t);
   }, [phase, shown]);
-  useEffect(() => { // 結果発表: KBSの画面(約2秒) → フェードでカード(8秒) → KBSの画面 → 次のカード …
+  useEffect(() => { // 結果発表: カード(8秒) → KBSの画面 → 次のカード … 次のカードの中身は、KBSの画面が完全に出てから差し替える
     if (!reveal) return undefined;
-    const t = reveal.phase === 'kbs'
-      ? setTimeout(() => setReveal((r) => (r ? { ...r, phase: 'card' } : r)), 2200)
-      : setTimeout(() => setReveal((r) => (r && r.idx + 1 < r.items.length ? { ...r, idx: r.idx + 1, phase: 'kbs' } : null)), 8000);
-    return () => clearTimeout(t);
-  }, [reveal?.idx, reveal?.phase, !!reveal]);
+    if (reveal.phase === 'card') {
+      const t = setTimeout(() => setReveal((r) => (r && r.idx + 1 < r.items.length ? { ...r, phase: 'kbs', to: r.idx + 1 } : null)), 8000);
+      return () => clearTimeout(t);
+    }
+    const t1 = setTimeout(() => setReveal((r) => (r && r.to != null ? { ...r, idx: r.to, to: null } : r)), 1600); // カードが消えてから差し替え
+    const t2 = setTimeout(() => setReveal((r) => (r ? { ...r, phase: 'card' } : r)), 2400);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [reveal?.idx, reveal?.phase, reveal?.to, !!reveal]);
   useEffect(() => { if (!year) return; api(`/api/stats?year=${year}`).then((rows) => { const m = {}; rows.forEach((r) => { m[`${r.player_id}|${r.level}|${r.kind}`] = r.data; }); setStats(m); }).catch(() => {}); }, [year]);
   useEffect(() => { if (state?.now) offset.current = state.now - Date.now(); }, [state?.now]);
   useEffect(() => { const f = () => setFs(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, []);
@@ -153,7 +156,7 @@ export default function Live() {
     </div>
     {reveal && (() => {
       const it = reveal.items[reveal.idx]; const t = teamById[it.teamId]; const last = reveal.idx + 1 >= reveal.items.length;
-      const go = (idx) => setReveal({ ...reveal, idx, phase: 'kbs' });
+      const go = (to) => setReveal({ ...reveal, phase: 'kbs', to });
       return (<>
         <div className="lc-bar"><span>1位入札 結果発表（{reveal.idx + 1} / {reveal.items.length}）</span>
           <span>{reveal.idx > 0 && <button className="sub" onClick={() => go(reveal.idx - 1)}>前へ</button>}

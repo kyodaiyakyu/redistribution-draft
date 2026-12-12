@@ -250,9 +250,4 @@ table.lt select{width:100%;max-width:100%;box-sizing:border-box}
 .live-card .lc-ad{height:18cqw;font-size:12cqw}
 /* KBSの文字: リポビタンDのような極太に（太字の縁取りで太さを足す） */
 .live-card .lc-ad,.lc-kbs{font-family:"Arial Black","Helvetica Neue",Arial,"Hiragino Sans",sans-serif;font-weight:900;-webkit-text-stroke:.045em #d6001c;paint-order:stroke fill}
-.lc-kbs{font-size:34cqw}
-/* 全画面は白背景 */
-.live.live-fs-reveal{background:#fff;color:#111}
-.live-fs-reveal .live-top span,.live-fs-reveal .live-mini,.live-fs-reveal .lc-bar{color:#111}
-.live-fs-reveal .live-top button,.live-fs-reveal .lc-bar button.sub{border:1px solid #bbb}
-.live-fs-reveal .live-top b{color:#111}
+.lc-kbs{font-size:26cqw}
