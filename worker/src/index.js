@@ -546,10 +546,12 @@ admin.post('/sessions/:id/unstart', async (c) => {
   if (session.status === 'pending') throw new AppError('このセッションは未開始です');
   const picks = await db.prepare('SELECT COUNT(*) n FROM picks WHERE session_id = ?').bind(id).first();
   const bids = await db.prepare('SELECT COUNT(*) n FROM bids WHERE bid_round_id IN (SELECT id FROM bid_rounds WHERE session_id = ?)').bind(id).first();
-  if (picks.n || bids.n) throw new AppError('指名または入札があるため戻せません');
+  const force = (await c.req.json().catch(() => ({}))).force === true;
+  if (picks.n || (bids.n && !force)) throw new AppError(picks.n ? '指名があるため戻せません' : '入札があるため戻せません（force:true で入札ごと削除）');
   await db.batch([
+    db.prepare('DELETE FROM bids WHERE bid_round_id IN (SELECT id FROM bid_rounds WHERE session_id = ?)').bind(id),
     db.prepare('DELETE FROM bid_rounds WHERE session_id = ?').bind(id),
-    db.prepare(`UPDATE draft_sessions SET status = 'pending', current_round = 1, current_pos = 0, current_team_id = NULL, deadline_at = NULL WHERE id = ?`).bind(id),
+    db.prepare(`UPDATE draft_sessions SET status = 'pending', current_round = 1, current_pos = 0, current_team_id = NULL, turn_started_at = NULL, deadline_at = NULL WHERE id = ?`).bind(id),
   ]);
   await audit(db, 'admin', 'unstart_session', { id });
   afterWrite(c);
