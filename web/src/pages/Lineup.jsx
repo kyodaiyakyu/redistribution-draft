@@ -84,21 +84,24 @@ export default function Lineup({ mode = 'view' }) {
 
   const opts = (list, slot) => list.filter((p) => !used.has(p.id) || draft[slot]?.id === p.id)
     .map((p) => <option key={p.id} value={p.id}>{p.name}（{p.position}{p.role ? `/${p.role}` : ''}）</option>);
-  const picker = (slot, list, withPos, cols, kindArg) => {
+  const picker = (slot, list, withPos, cols, kindArg, blankPos) => {
     const v = draft[slot] || {}; const p = v.id && byId[v.id];
     const kind = kindArg || (withPos ? 'batting' : 'pitching');
     const vals = statValues(cols, p ? dispStats[`${p.player_id}|first|${kind}`] : null);
     const statCells = vals.map((x, i) => <td key={i}>{x}</td>);
-    if (!editable) return (<>{withPos && <td>{v.pos || ''}</td>}<td style={p ? { background: posColor(p.position, roleOf(stats, p.player_id)) } : {}}>{p ? p.name : ''}</td><td style={p ? npbStyle(p.npb_team_code) : {}}>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td>{statCells}</>);
-    return (<>{withPos && <td><select value={v.pos || ''} onChange={(e) => set(slot, { pos: e.target.value })}><option value="">-</option>
+    if (!editable) return (<>{withPos && <td>{v.pos || ''}</td>}{blankPos && <td></td>}<td style={p ? { background: posColor(p.position, roleOf(stats, p.player_id)) } : {}}>{p ? p.name : ''}</td><td style={p ? npbStyle(p.npb_team_code) : {}}>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td>{statCells}</>);
+    return (<>{blankPos && <td></td>}{withPos && <td><select value={v.pos || ''} onChange={(e) => set(slot, { pos: e.target.value })}><option value="">-</option>
       {POS.filter((x) => x === v.pos || !usedPos(slot).has(x)).map((x) => <option key={x}>{x}</option>)}</select></td>}
       <td><select value={v.id || ''} onChange={(e) => (e.target.value ? set(slot, { id: Number(e.target.value) }) : clear(slot))}><option value="">（未選択）</option>{opts(list, slot)}</select>
         {withPos && fitWarn(slot) && <span style={{ color: '#c60', marginLeft: 6 }}>{fitWarn(slot)}</span>}</td>
       <td style={p ? npbStyle(p.npb_team_code) : {}}>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td>{statCells}</>);
   };
-  const table = (title, slots, list, withPos, labelOf, cols, kindArg) => (<div className="card"><h3>{title}</h3><div className="scroll" style={{ border: 0 }}><table>
-    <thead><tr><th></th>{withPos && <th>守備</th>}<th>選手</th><th>元球団</th>{cols.map(([l]) => <th key={l}>{l}</th>)}</tr></thead>
-    <tbody>{slots.map((s) => (<tr key={s}><td>{labelOf(s)}</td>{picker(s, list, withPos, cols, kindArg)}</tr>))}</tbody></table></div></div>);
+  // 列幅は表の種類によらず揃える（ラベル・守備・選手・元球団・成績各列）
+  const W = { label: 54, pos: 56, name: 200, team: 84, stat: 64 };
+  const table = (title, slots, list, withPos, labelOf, cols, kindArg, blankPos) => (<div className="card"><h3>{title}</h3><div className="scroll" style={{ border: 0 }}><table className="lt" style={{ tableLayout: 'fixed', width: W.label + W.pos + W.name + W.team + W.stat * cols.length }}>
+    <colgroup><col style={{ width: W.label }} /><col style={{ width: W.pos }} /><col style={{ width: W.name }} /><col style={{ width: W.team }} />{cols.map(([l]) => <col key={l} style={{ width: W.stat }} />)}</colgroup>
+    <thead><tr><th></th><th>{withPos ? '守備' : ''}</th><th>選手</th><th>元球団</th>{cols.map(([l]) => <th key={l}>{l}</th>)}</tr></thead>
+    <tbody>{slots.map((s) => (<tr key={s}><td>{labelOf(s)}</td>{picker(s, list, withPos, cols, kindArg, !withPos && true)}</tr>))}</tbody></table></div></div>);
   const makeImage = async () => {
     const nm = (id) => byId[id]?.name || '';
     const tm = (id) => TEAMS[byId[id]?.npb_team_code] || '';

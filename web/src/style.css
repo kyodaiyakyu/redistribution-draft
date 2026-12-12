@@ -203,3 +203,7 @@ td.fin{background:#d3d3d3!important;color:#555;font-weight:700}
 .pf-bottom{justify-content:center}
 .pf-sort{flex:0 1 auto}
 .pf-count{margin-left:0}
+
+/* スタメン表: 列幅を揃える */
+table.lt th,table.lt td{overflow:hidden;text-overflow:ellipsis;padding:5px 4px}
+table.lt select{width:100%;max-width:100%;box-sizing:border-box}
