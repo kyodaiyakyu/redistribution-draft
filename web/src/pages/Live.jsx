@@ -27,9 +27,9 @@ function upcoming(session, count) {
 }
 
 // 指名発表カード（縦横比 11:10）。選手名・ポジション・元球団は左端をそろえ、中央付近に置く。下部に赤字のKBS
-const nameSize = (n) => (n <= 5 ? 9 : n <= 8 ? 7 : 5.4); // 名前の長さで文字の大きさ(cqw)を変える
+const nameSize = (n) => (n <= 5 ? 10.5 : n <= 8 ? 8.2 : 6.2); // 名前の長さで文字の大きさ(cqw)を変える
 function AnnounceCard({ color, team, name, pos, from }) {
-  return (<div className="live-card" style={{ borderLeftColor: color || '#1d5139' }}>
+  return (<div className="live-card" style={{ '--bar': color || '#1d5139' }}>
     <div className="lc-team" style={{ color: color || undefined }}>{team}</div>
     <div className="lc-mid">
       <div className="lc-name" style={{ fontSize: `${nameSize([...(name || '')].length)}cqw` }}>{name}</div>

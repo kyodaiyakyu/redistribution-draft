@@ -242,3 +242,17 @@ table.lt select{width:100%;max-width:100%;box-sizing:border-box}
 .live-mini{text-align:center;font-size:clamp(16px,2vw,26px);font-weight:700;color:#fff}
 .live-fs-reveal .live-stage,.live-fs-reveal .live-mini{width:min(100%,calc((100vh - 225px) * 1.1))}
 .live-fs-reveal .live-mini{width:auto}
+
+/* 発表カード調整: 左のチームカラー帯は枠線でなく内側の影で描く（KBSなどを枠全体の中央にそろえるため） */
+.live-card{border-left:0!important;box-shadow:inset 14px 0 0 var(--bar,#1d5139)}
+.live-card.lc-kbsscreen{box-shadow:none}
+.live-card .lc-info{font-size:5.2cqw}
+.live-card .lc-ad{height:18cqw;font-size:12cqw}
+/* KBSの文字: リポビタンDのような極太に（太字の縁取りで太さを足す） */
+.live-card .lc-ad,.lc-kbs{font-family:"Arial Black","Helvetica Neue",Arial,"Hiragino Sans",sans-serif;font-weight:900;-webkit-text-stroke:.045em #d6001c;paint-order:stroke fill}
+.lc-kbs{font-size:34cqw}
+/* 全画面は白背景 */
+.live.live-fs-reveal{background:#fff;color:#111}
+.live-fs-reveal .live-top span,.live-fs-reveal .live-mini,.live-fs-reveal .lc-bar{color:#111}
+.live-fs-reveal .live-top button,.live-fs-reveal .lc-bar button.sub{border:1px solid #bbb}
+.live-fs-reveal .live-top b{color:#111}
