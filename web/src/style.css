@@ -251,3 +251,9 @@ table.lt select{width:100%;max-width:100%;box-sizing:border-box}
 /* KBSの文字: リポビタンDのような極太に（太字の縁取りで太さを足す） */
 .live-card .lc-ad,.lc-kbs{font-family:"Arial Black","Helvetica Neue",Arial,"Hiragino Sans",sans-serif;font-weight:900;-webkit-text-stroke:.045em #d6001c;paint-order:stroke fill}
 .lc-kbs{font-size:26cqw}
+
+/* 発表カード: 左端のチームカラー帯をやめ、チーム名は黒。名前の左に、チームカラーに白抜きの略称ロゴ */
+.live-card,.live-card.lc-kbsscreen{box-shadow:none}
+.live-card .lc-team{color:#111;display:flex;align-items:center;gap:2cqw;font-size:4.8cqw}
+.lc-logo{display:inline-flex;align-items:center;justify-content:center;min-width:9cqw;height:7.4cqw;padding:0 1.4cqw;border-radius:.8cqw;color:#fff;font-weight:900;font-size:4cqw;letter-spacing:.02em;white-space:nowrap;line-height:1}
+.live-card .lc-ad,.lc-kbs{letter-spacing:0}

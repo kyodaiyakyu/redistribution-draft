@@ -28,15 +28,43 @@ function upcoming(session, count) {
 
 // 指名発表カード（縦横比 11:10）。選手名・ポジション・元球団は左端をそろえ、中央付近に置く。下部に赤字のKBS
 const nameSize = (n) => (n <= 5 ? 10.5 : n <= 8 ? 8.2 : 6.2); // 名前の長さで文字の大きさ(cqw)を変える
-function AnnounceCard({ color, team, name, pos, from }) {
-  return (<div className="live-card" style={{ '--bar': color || '#1d5139' }}>
-    <div className="lc-team" style={{ color: color || undefined }}>{team}</div>
+
+// KBSの文字は、フォントによって見た目の中心が左右にずれる（斜体・縁取り）ので、実際に描いて中心を測り、ずれを打ち消す
+const KBS_FONT = '"Arial Black","Helvetica Neue",Arial,"Hiragino Sans",sans-serif';
+let kbsShift = null;
+function measureKbsShift() {
+  const c = document.createElement('canvas'); c.width = 500; c.height = 220;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.font = `italic 900 100px ${KBS_FONT}`; g.textBaseline = 'alphabetic'; g.lineWidth = 4.5; g.lineJoin = 'round';
+  const w = g.measureText('KBS').width; const x0 = 60;
+  g.fillText('KBS', x0, 150); g.strokeText('KBS', x0, 150);
+  const d = g.getImageData(0, 0, c.width, c.height).data;
+  let lo = c.width, hi = -1;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 40) { if (x < lo) lo = x; if (x > hi) hi = x; }
+  if (hi < 0) return 0;
+  return ((lo + hi) / 2 - (x0 + w / 2)) / 100; // 見た目の中心 - 文字枠の中心（em）
+}
+function KbsMark({ className }) {
+  const [sh, setSh] = useState(kbsShift ?? 0);
+  useEffect(() => {
+    let dead = false;
+    const run = () => { try { kbsShift = measureKbsShift(); if (!dead) setSh(kbsShift); } catch { /* 測れなければそのまま */ } };
+    if (kbsShift != null) return undefined;
+    (document.fonts?.ready || Promise.resolve()).then(run);
+    return () => { dead = true; };
+  }, []);
+  return <div className={className}><span style={{ display: 'inline-block', transform: `translateX(${-sh}em)` }}>KBS</span></div>;
+}
+
+function AnnounceCard({ team, short, color, name, pos, from }) {
+  return (<div className="live-card">
+    <div className="lc-team"><span className="lc-logo" style={{ background: color || '#1d5139' }}>{short || [...(team || '')].slice(0, 2).join('')}</span><span>{team}</span></div>
     <div className="lc-mid">
       <div className="lc-name" style={{ fontSize: `${nameSize([...(name || '')].length)}cqw` }}>{name}</div>
       <div className="lc-info">{pos}</div>
       <div className="lc-info">{from}</div>
     </div>
-    <div className="lc-ad">KBS</div>
+    <KbsMark className="lc-ad" />
   </div>);
 }
 
@@ -163,18 +191,18 @@ export default function Live() {
             {!last && <button onClick={() => go(reveal.idx + 1)}>次へ</button>}
             <button className="sub" onClick={() => setReveal(null)}>閉じる</button></span></div>
         <div className="live-stage">
-          <div className="stage-layer" style={{ opacity: reveal.phase === 'kbs' ? 1 : 0 }}><div className="live-card lc-kbsscreen"><div className="lc-kbs">KBS</div></div></div>
+          <div className="stage-layer" style={{ opacity: reveal.phase === 'kbs' ? 1 : 0 }}><div className="live-card lc-kbsscreen"><KbsMark className="lc-kbs" /></div></div>
           <div className="stage-layer" style={{ opacity: reveal.phase === 'card' ? 1 : 0 }}>
-            <AnnounceCard color={t?.color} team={t?.name} name={it.bid.player_name} pos={it.bid.position} from={TEAMS[it.bid.npb_team_code] || ''} /></div>
+            <AnnounceCard color={t?.color} short={t?.short_name} team={t?.name} name={it.bid.player_name} pos={it.bid.position} from={TEAMS[it.bid.npb_team_code] || ''} /></div>
         </div>
       </>);
     })()}
     {!reveal && lastBids && lastBids.round.bids?.length > 0 && <div><button className="sub" onClick={() => setReveal(buildReveal(lastBids.sid, lastBids.round))}>1位入札の結果発表を再生</button></div>}
     {fs && !reveal && <div className="live-mini" style={team ? { color: team.color && '#fff' } : {}}>{headline}{sub ? `　${sub}` : ''}{cur.status === 'active' && remain != null ? `　${remain <= 0 ? '時間切れ処理中…' : fmtRemain(remain)}` : ''}</div>}
     {!reveal && (<div className="live-stage">
-      <div className="stage-layer" style={{ opacity: phase === 'kbs' || !shownPick ? 1 : 0 }}><div className="live-card lc-kbsscreen"><div className="lc-kbs">KBS</div></div></div>
+      <div className="stage-layer" style={{ opacity: phase === 'kbs' || !shownPick ? 1 : 0 }}><div className="live-card lc-kbsscreen"><KbsMark className="lc-kbs" /></div></div>
       {shownPick && <div className="stage-layer" style={{ opacity: phase === 'card' ? 1 : 0 }}>
-        <AnnounceCard color={teamById[shownPick.season_team_id]?.color} team={teamById[shownPick.season_team_id]?.name} name={shownPick.player_name} pos={shownPick.position} from={TEAMS[shownPick.npb_team_code] || ''} /></div>}
+        <AnnounceCard color={teamById[shownPick.season_team_id]?.color} short={teamById[shownPick.season_team_id]?.short_name} team={teamById[shownPick.season_team_id]?.name} name={shownPick.player_name} pos={shownPick.position} from={TEAMS[shownPick.npb_team_code] || ''} /></div>}
     </div>)}
     {next.length > 0 && <div className="live-next"><b>次の手番（予定）</b>{next.map((n, i) => (
       <span key={i} className="live-chip" style={{ background: teamById[n.teamId]?.color || '#1d5139' }}>{n.round !== cur.current_round ? `${n.round}巡 ` : ''}{teamById[n.teamId]?.name}</span>))}</div>}
