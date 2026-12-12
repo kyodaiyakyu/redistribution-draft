@@ -215,3 +215,13 @@ table.lt select{width:100%;max-width:100%;box-sizing:border-box}
 .lc-info{font-size:clamp(22px,3.2vw,40px);color:#333;line-height:1.5}
 .lc-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;color:#666;margin-bottom:10px}.lc-bar button{margin-left:6px}
 .lc-tag{display:inline-block;margin-top:10px;background:#c0392b;color:#fff;font-size:clamp(18px,2.6vw,32px);font-weight:700;padding:4px 18px;border-radius:4px}
+
+/* 指名発表カード: 縦横比11:10固定。文字の大きさはカード幅に比例（cqw） */
+.live-card{container-type:inline-size;aspect-ratio:11/10;width:min(100%,960px);margin:14px auto;padding:0;display:flex;flex-direction:column;overflow:hidden}
+.live-card .lc-team{font-size:4.6cqw;font-weight:700;padding:4cqw 5cqw 0;white-space:nowrap}
+.live-card .lc-mid{flex:1;display:flex;flex-direction:column;justify-content:center;padding-left:20cqw;min-height:0}
+.live-card .lc-name{font-weight:700;letter-spacing:.06em;line-height:1.15;margin:0 0 3.2cqw;white-space:nowrap}
+.live-card .lc-info{font-size:4.2cqw;line-height:1.45;color:#333}
+.live-card .lc-tag{align-self:flex-start;margin-top:2.4cqw;font-size:3.6cqw}
+.live-card .lc-ad{height:21cqw;display:flex;align-items:center;justify-content:center;color:#d6001c;font-weight:900;font-style:italic;font-size:15cqw;letter-spacing:.03em;line-height:1}
+.lc-bar{width:min(100%,960px);margin:14px auto 0}

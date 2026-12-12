@@ -26,6 +26,21 @@ function upcoming(session, count) {
   return out;
 }
 
+// 指名発表カード（縦横比 11:10）。選手名・ポジション・元球団は左端をそろえ、中央付近に置く。下部に赤字のKBS
+const nameSize = (n) => (n <= 5 ? 9 : n <= 8 ? 7 : 5.4); // 名前の長さで文字の大きさ(cqw)を変える
+function AnnounceCard({ color, team, name, pos, from, tag }) {
+  return (<div className="live-card" style={{ borderLeftColor: color || '#1d5139' }}>
+    <div className="lc-team" style={{ color: color || undefined }}>{team}</div>
+    <div className="lc-mid">
+      <div className="lc-name" style={{ fontSize: `${nameSize([...(name || '')].length)}cqw` }}>{name}</div>
+      <div className="lc-info">{pos}</div>
+      <div className="lc-info">{from}</div>
+      {tag && <div className="lc-tag">{tag}</div>}
+    </div>
+    <div className="lc-ad">KBS</div>
+  </div>);
+}
+
 // 大画面向けのライブ表示（通話しながら全員で眺める用）
 export default function Live() {
   const { state, picks, error } = useDraft((s) => (s?.sessions?.some((x) => x.status === 'active' || x.status === 'bidding') ? 5000 : 30000));
@@ -109,25 +124,16 @@ export default function Live() {
     </div>
     {reveal && (() => {
       const it = reveal.items[reveal.idx]; const t = teamById[it.teamId]; const last = reveal.idx + 1 >= reveal.items.length;
-      return (<div className="live-card" style={{ borderLeftColor: t?.color || '#1d5139' }}>
+      return (<>
         <div className="lc-bar"><span>1位入札 結果発表（{reveal.idx + 1} / {reveal.items.length}）</span>
           <span>{reveal.idx > 0 && <button className="sub" onClick={() => setReveal({ ...reveal, idx: reveal.idx - 1 })}>前へ</button>}
             {!last && <button onClick={() => setReveal({ ...reveal, idx: reveal.idx + 1 })}>次へ</button>}
             <button className="sub" onClick={() => setReveal(null)}>閉じる</button></span></div>
-        <div className="lc-team" style={{ color: t?.color || undefined }}>{t?.name}</div>
-        <div className="lc-name">{it.bid.player_name}</div>
-        <div className="lc-info">{it.bid.position}</div>
-        <div className="lc-info">{TEAMS[it.bid.npb_team_code] || ''}</div>
-        {it.n > 1 && <div className="lc-tag">{it.n}球団競合 → 抽選</div>}
-      </div>);
+        <AnnounceCard color={t?.color} team={t?.name} name={it.bid.player_name} pos={it.bid.position} from={TEAMS[it.bid.npb_team_code] || ''} tag={it.n > 1 ? `${it.n}球団競合 → 抽選` : ''} />
+      </>);
     })()}
     {!reveal && lastBids && lastBids.round.bids?.length > 0 && <div><button className="sub" onClick={() => setReveal(buildReveal(lastBids.sid, lastBids.round))}>1位入札の結果発表を再生</button></div>}
-    {!reveal && card && (<div className="live-card" style={{ borderLeftColor: teamById[card.season_team_id]?.color || '#1d5139' }}>
-      <div className="lc-team" style={{ color: teamById[card.season_team_id]?.color || undefined }}>{teamById[card.season_team_id]?.name}</div>
-      <div className="lc-name">{card.player_name}</div>
-      <div className="lc-info">{card.position}</div>
-      <div className="lc-info">{TEAMS[card.npb_team_code] || ''}</div>
-    </div>)}
+    {!reveal && card && <AnnounceCard color={teamById[card.season_team_id]?.color} team={teamById[card.season_team_id]?.name} name={card.player_name} pos={card.position} from={TEAMS[card.npb_team_code] || ''} />}
     {next.length > 0 && <div className="live-next"><b>次の手番（予定）</b>{next.map((n, i) => (
       <span key={i} className="live-chip" style={{ background: teamById[n.teamId]?.color || '#1d5139' }}>{n.round !== cur.current_round ? `${n.round}巡 ` : ''}{teamById[n.teamId]?.name}</span>))}</div>}
     <div className="live-feed"><b>最近の指名</b>
