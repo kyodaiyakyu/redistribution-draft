@@ -42,7 +42,7 @@ function AnnounceCard({ color, team, name, pos, from }) {
 
 // 大画面向けのライブ表示（通話しながら全員で眺める用）
 export default function Live() {
-  const { state, picks, error } = useDraft((s) => (s?.sessions?.some((x) => x.status === 'active' || x.status === 'bidding') ? 5000 : 30000));
+  const { state, picks, error } = useDraft((s) => (!s ? 3000 : s.sessions?.some((x) => x.status === 'active' || x.status === 'bidding') ? 5000 : 30000));
   const [stats, setStats] = useState({});
   const [tick, setTick] = useState(0);
   const [reveal, setReveal] = useState(null); // 1位入札の結果発表 {items:[{teamId,bid,n}], idx}
