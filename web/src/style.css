@@ -225,3 +225,10 @@ table.lt select{width:100%;max-width:100%;box-sizing:border-box}
 .live-card .lc-tag{align-self:flex-start;margin-top:2.4cqw;font-size:3.6cqw}
 .live-card .lc-ad{height:21cqw;display:flex;align-items:center;justify-content:center;color:#d6001c;font-weight:900;font-style:italic;font-size:15cqw;letter-spacing:.03em;line-height:1}
 .lc-bar{width:min(100%,960px);margin:14px auto 0}
+
+/* カードの高さを画面の縦に収める（縦横比11:10は維持）。全画面で結果発表中は、カード以外を隠す */
+.live-card{flex:none;width:min(100%,960px,calc((100vh - 150px) * 1.1))}
+.lc-bar{width:min(100%,960px,calc((100vh - 150px) * 1.1))}
+.live-fs-reveal .live-main,.live-fs-reveal .live-next,.live-fs-reveal .live-feed{display:none}
+.live-fs-reveal .live-card,.live-fs-reveal .lc-bar{width:min(100%,calc((100vh - 195px) * 1.1))}
+.lc-bar{color:rgba(255,255,255,.75)}

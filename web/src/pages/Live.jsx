@@ -28,14 +28,13 @@ function upcoming(session, count) {
 
 // 指名発表カード（縦横比 11:10）。選手名・ポジション・元球団は左端をそろえ、中央付近に置く。下部に赤字のKBS
 const nameSize = (n) => (n <= 5 ? 9 : n <= 8 ? 7 : 5.4); // 名前の長さで文字の大きさ(cqw)を変える
-function AnnounceCard({ color, team, name, pos, from, tag }) {
+function AnnounceCard({ color, team, name, pos, from }) {
   return (<div className="live-card" style={{ borderLeftColor: color || '#1d5139' }}>
     <div className="lc-team" style={{ color: color || undefined }}>{team}</div>
     <div className="lc-mid">
       <div className="lc-name" style={{ fontSize: `${nameSize([...(name || '')].length)}cqw` }}>{name}</div>
       <div className="lc-info">{pos}</div>
       <div className="lc-info">{from}</div>
-      {tag && <div className="lc-tag">{tag}</div>}
     </div>
     <div className="lc-ad">KBS</div>
   </div>);
@@ -50,6 +49,7 @@ export default function Live() {
   const [lastBids, setLastBids] = useState(null); // 直近の入札ラウンド（再生用）
   const watching = useRef(false); // 入札受付中を見ていた（締切の瞬間を検出する）
   const stateRef = useRef(null);
+  const [fs, setFs] = useState(false); // 全画面表示中
   const [pinned, setPinned] = useState(null); // 最近の指名をクリックして発表カードに表示する指名
   const offset = useRef(0);
   const root = useRef(null);
@@ -89,6 +89,7 @@ export default function Live() {
   }, [reveal?.idx, !!reveal]);
   useEffect(() => { if (!year) return; api(`/api/stats?year=${year}`).then((rows) => { const m = {}; rows.forEach((r) => { m[`${r.player_id}|${r.level}|${r.kind}`] = r.data; }); setStats(m); }).catch(() => {}); }, [year]);
   useEffect(() => { if (state?.now) offset.current = state.now - Date.now(); }, [state?.now]);
+  useEffect(() => { const f = () => setFs(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, []);
   useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
 
   if (error && !state) return <p className="err">{error}</p>;
@@ -113,7 +114,7 @@ export default function Live() {
   const urgent = remain != null && remain <= 5 * 60 * 1000;
   void tick;
 
-  return (<div className="live" ref={root}>
+  return (<div className={`live${fs && reveal ? ' live-fs-reveal' : ''}`} ref={root}>
     <div className="live-top">
       <span>{state.season.name}</span>
       <b>{cur.label}</b>
@@ -131,7 +132,7 @@ export default function Live() {
           <span>{reveal.idx > 0 && <button className="sub" onClick={() => setReveal({ ...reveal, idx: reveal.idx - 1 })}>前へ</button>}
             {!last && <button onClick={() => setReveal({ ...reveal, idx: reveal.idx + 1 })}>次へ</button>}
             <button className="sub" onClick={() => setReveal(null)}>閉じる</button></span></div>
-        <AnnounceCard color={t?.color} team={t?.name} name={it.bid.player_name} pos={it.bid.position} from={TEAMS[it.bid.npb_team_code] || ''} tag={it.n > 1 ? `${it.n}球団競合 → 抽選` : ''} />
+        <AnnounceCard color={t?.color} team={t?.name} name={it.bid.player_name} pos={it.bid.position} from={TEAMS[it.bid.npb_team_code] || ''} />
       </>);
     })()}
     {!reveal && lastBids && lastBids.round.bids?.length > 0 && <div><button className="sub" onClick={() => setReveal(buildReveal(lastBids.sid, lastBids.round))}>1位入札の結果発表を再生</button></div>}
