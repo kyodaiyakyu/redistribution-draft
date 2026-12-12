@@ -6,6 +6,7 @@ import { drawLineup, canvasToBlob } from '../lineupImage.js';
 import { BAT_COLS, SP_COLS, RP_COLS, statValues, statYears } from '../statCols.js';
 
 const BATS = Array.from({ length: 9 }, (_, i) => `B${i + 1}`);
+const BENCH = Array.from({ length: 4 }, (_, i) => `BE${i + 1}`);
 const SPS = Array.from({ length: 6 }, (_, i) => `SP${i + 1}`);
 const RPS = Array.from({ length: 6 }, (_, i) => `RP${i + 1}`);
 const POS = ['捕', '一', '二', '三', '遊', '左', '中', '右', 'DH'];
@@ -83,9 +84,9 @@ export default function Lineup({ mode = 'view' }) {
 
   const opts = (list, slot) => list.filter((p) => !used.has(p.id) || draft[slot]?.id === p.id)
     .map((p) => <option key={p.id} value={p.id}>{p.name}（{p.position}{p.role ? `/${p.role}` : ''}）</option>);
-  const picker = (slot, list, withPos, cols) => {
+  const picker = (slot, list, withPos, cols, kindArg) => {
     const v = draft[slot] || {}; const p = v.id && byId[v.id];
-    const kind = withPos ? 'batting' : 'pitching';
+    const kind = kindArg || (withPos ? 'batting' : 'pitching');
     const vals = statValues(cols, p ? dispStats[`${p.player_id}|first|${kind}`] : null);
     const statCells = vals.map((x, i) => <td key={i}>{x}</td>);
     if (!editable) return (<>{withPos && <td>{v.pos || ''}</td>}<td style={p ? { background: posColor(p.position, roleOf(stats, p.player_id)) } : {}}>{p ? p.name : ''}</td><td style={p ? npbStyle(p.npb_team_code) : {}}>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td>{statCells}</>);
@@ -95,9 +96,9 @@ export default function Lineup({ mode = 'view' }) {
         {withPos && fitWarn(slot) && <span style={{ color: '#c60', marginLeft: 6 }}>{fitWarn(slot)}</span>}</td>
       <td style={p ? npbStyle(p.npb_team_code) : {}}>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td>{statCells}</>);
   };
-  const table = (title, slots, list, withPos, labelOf, cols) => (<div className="card"><h3>{title}</h3><div className="scroll" style={{ border: 0 }}><table>
+  const table = (title, slots, list, withPos, labelOf, cols, kindArg) => (<div className="card"><h3>{title}</h3><div className="scroll" style={{ border: 0 }}><table>
     <thead><tr><th></th>{withPos && <th>守備</th>}<th>選手</th><th>元球団</th>{cols.map(([l]) => <th key={l}>{l}</th>)}</tr></thead>
-    <tbody>{slots.map((s) => (<tr key={s}><td>{labelOf(s)}</td>{picker(s, list, withPos, cols)}</tr>))}</tbody></table></div></div>);
+    <tbody>{slots.map((s) => (<tr key={s}><td>{labelOf(s)}</td>{picker(s, list, withPos, cols, kindArg)}</tr>))}</tbody></table></div></div>);
   const makeImage = async () => {
     const nm = (id) => byId[id]?.name || '';
     const tm = (id) => TEAMS[byId[id]?.npb_team_code] || '';
@@ -108,6 +109,7 @@ export default function Lineup({ mode = 'view' }) {
     drawLineup(canvas, {
       statLabel: lbl, batHead: BAT_COLS.map((c) => c[0]), spHead: SP_COLS.map((c) => c[0]), rpHead: RP_COLS.map((c) => c[0]),
       title: state.season.name, teamName: team?.name, owner: team?.owner_name, color: team?.color,
+      bench: BENCH.map((s, i) => ({ label: `控え${i + 1}`, name: nm(slot(s)), team: tm(slot(s)), stats: st(slot(s), 'batting', BAT_COLS) })),
       bats: BATS.map((s, i) => ({ no: i + 1, pos: draft[s]?.pos || '', name: nm(slot(s)), team: tm(slot(s)), stats: st(slot(s), 'batting', BAT_COLS) })),
       sps: SPS.map((s, i) => ({ label: `先発${i + 1}`, name: nm(slot(s)), team: tm(slot(s)), stats: st(slot(s), 'pitching', SP_COLS) })),
       rps: RPS.map((s, i) => ({ label: `中継ぎ${i + 1}`, name: nm(slot(s)), team: tm(slot(s)), stats: st(slot(s), 'pitching', RP_COLS) })),
@@ -137,13 +139,16 @@ export default function Lineup({ mode = 'view' }) {
     {editable && !roster.length && <p>まだ指名した選手がいません。</p>}
     <p style={{ fontSize: 13 }}>{team?.name}: 指名選手 {roster.length}人（野手 {batters.length} / 投手 {pitchers.length}）{editable && unfilled > 0 ? ` ／ 打順は残り${unfilled}枠` : ''}</p>
     <div className="row" style={{ alignItems: 'flex-start' }}>
-      {table('打順', BATS, batters, true, (s) => `${s.slice(1)}番`, BAT_COLS)}
+      <div>
+        {table('打順', BATS, batters, true, (s) => `${s.slice(1)}番`, BAT_COLS)}
+        {table('ベンチ入り（野手の控え）', BENCH, batters, false, (s) => `控え${s.slice(2)}`, BAT_COLS, 'batting')}
+      </div>
       <div>
         {table('先発ローテーション', SPS, pitchers, false, (s) => `先発${s.slice(2)}`, SP_COLS)}
         {table('中継ぎ', RPS, pitchers, false, (s) => `中継ぎ${s.slice(2)}`, RP_COLS)}
         {table('抑え', ['CL'], pitchers, false, () => '抑え', RP_COLS)}
       </div>
     </div>
-    {editable && <p style={{ fontSize: 12 }}>野手は打順1〜9に守備位置(捕・一・二・三・遊・左・中・右・DH)を1つずつ割り当てます。守備位置は選手の登録ポジション(捕手/内野手/外野手)と合わないと「適性外」と出ますが、保存はできます。</p>}
+    {editable && <p style={{ fontSize: 12 }}>野手は打順1〜9に守備位置(捕・一・二・三・遊・左・中・右・DH)を1つずつ割り当てます。守備位置は選手の登録ポジション(捕手/内野手/外野手)と合わないと「適性外」と出ますが、保存はできます。ベンチ入りには、打順に入れていない野手を4人まで選べます。</p>}
   </>);
 }

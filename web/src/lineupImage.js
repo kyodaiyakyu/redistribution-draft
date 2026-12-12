@@ -17,7 +17,8 @@ const textOn = (hex) => {
 export function drawLineup(canvas, data) {
   const W = 1700, PAD = 36, GAP = 28, HEAD = 150, ROW = 64, SC = 64; // SC: 成績1列の幅
   const colW = (W - PAD * 2 - GAP) / 2;
-  const leftH = 46 + data.bats.length * ROW;
+  const bench = data.bench || [];
+  const leftH = 46 + data.bats.length * ROW + (bench.length ? 10 + 46 + bench.length * ROW : 0);
   const rightH = 3 * 46 + (data.sps.length + data.rps.length + 1) * ROW + 3 * 10;
   const H = HEAD + 24 + Math.max(leftH, rightH) + 70;
   canvas.width = W; canvas.height = H;
@@ -77,6 +78,11 @@ export function drawLineup(canvas, data) {
 
   section(left, top, 'STARTING LINEUP　スタメン', data.batHead);
   data.bats.forEach((b, i) => row(left, top + 46 + i * ROW, i, b));
+  if (bench.length) {
+    const by = top + 46 + data.bats.length * ROW + 10;
+    section(left, by, 'BENCH　ベンチ入り', data.batHead);
+    bench.forEach((b, i) => row(left, by + 46 + i * ROW, i, b));
+  }
 
   let y = top;
   const pitchers = (label, list, head) => {

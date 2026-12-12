@@ -158,7 +158,7 @@ app.post('/api/login', async (c) => {
 });
 
 // ===== スタメン・投手陣（各チームが指名した選手から組む） =====
-const LINEUP_SLOTS = [...Array.from({ length: 9 }, (_, i) => `B${i + 1}`), ...Array.from({ length: 6 }, (_, i) => `SP${i + 1}`), ...Array.from({ length: 6 }, (_, i) => `RP${i + 1}`), 'CL'];
+const LINEUP_SLOTS = [...Array.from({ length: 9 }, (_, i) => `B${i + 1}`), ...Array.from({ length: 4 }, (_, i) => `BE${i + 1}`), ...Array.from({ length: 6 }, (_, i) => `SP${i + 1}`), ...Array.from({ length: 6 }, (_, i) => `RP${i + 1}`), 'CL'];
 const LINEUP_POS = ['捕', '一', '二', '三', '遊', '左', '中', '右', 'DH'];
 let lineupReady = false;
 async function ensureLineupTable(db) {
@@ -205,9 +205,10 @@ app.put('/api/lineup', requireTeam, async (c) => {
     if (!(id in own)) throw new AppError('自チームが指名した選手ではありません');
     if (seenPlayer.has(id)) throw new AppError('同じ選手を複数の枠に入れることはできません');
     const isP = own[id] === '投手';
-    const isBat = it.slot.startsWith('B');
-    if (isBat && isP) throw new AppError('投手は打順に入れられません');
-    if (!isBat && !isP) throw new AppError('投手枠には投手を入れてください');
+    const isBench = it.slot.startsWith('BE');
+    const isBat = it.slot.startsWith('B') && !isBench;
+    if ((isBat || isBench) && isP) throw new AppError(isBench ? '投手はベンチ入りに入れられません' : '投手は打順に入れられません');
+    if (!isBat && !isBench && !isP) throw new AppError('投手枠には投手を入れてください');
     let pos = null;
     if (isBat) {
       pos = it.pos || null; // 守備位置は未選択でも保存できる
