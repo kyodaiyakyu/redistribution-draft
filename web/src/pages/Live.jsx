@@ -91,12 +91,16 @@ function buildGridData(rounds, order, teamById) {
 }
 
 function BidGrid({ data }) {
+  // 選手名・チーム名の文字サイズは、12チームの中でいちばん小さくなる値にそろえる
+  const len = (t) => Math.max(1, [...(t || '')].length);
+  const nameFs = Math.min(4.2, ...data.cells.filter((c) => c.name).map((c) => 26 / len(c.name)));
+  const teamFs = Math.min(1.9, ...data.cells.map((c) => 19 / len(c.team)));
   return (<div className="live-grid">
     <div className="bg-title">{data.title}</div>
     <div className="bg-cells">{data.cells.map((c) => (
       <div className="bg-cell" key={c.teamId}>
-        <div className="bg-top"><span className="lc-logo" style={{ background: c.color || '#1d5139' }}>{c.short}</span><span className="bg-team" style={{ fontSize: `${Math.min(1.4, 11.5 / Math.max(1, [...c.team].length))}cqw` }}>{c.team}</span>{c.tag && <span className="bg-tag">{c.tag}</span>}</div>
-        {c.name ? (<><div className="bg-name" style={{ fontSize: `${[...c.name].length <= 5 ? 3.4 : [...c.name].length <= 8 ? 2.7 : 1.7}cqw` }}>{c.name}</div>
+        <div className="bg-top"><span className="lc-logo" style={{ background: c.color || '#1d5139' }}>{c.short}</span><span className="bg-team" style={{ fontSize: `${teamFs}cqw` }}>{c.team}</span>{c.tag && <span className="bg-tag">{c.tag}</span>}</div>
+        {c.name ? (<><div className="bg-name" style={{ fontSize: `${nameFs}cqw` }}>{c.name}</div>
           <div className="bg-info">{c.pos}</div><div className="bg-info">{c.from}</div></>) : <div className="bg-info">指名なし</div>}
       </div>))}</div>
     <KbsMark className="bg-kbs" />

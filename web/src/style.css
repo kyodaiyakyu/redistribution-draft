@@ -279,3 +279,16 @@ table.lt select{width:100%;max-width:100%;box-sizing:border-box}
 .live-gimg{width:min(100%,1100px);margin:12px auto}
 .live-gimg img{width:100%;border-radius:6px;background:#fff;margin-top:8px}
 .live-gimg button{margin-right:8px}
+
+/* 3列×4行・文字サイズは全チーム共通 */
+.bg-cells{grid-template-columns:repeat(3,1fr)!important;gap:1.6cqw!important}
+.live-grid{width:min(100%,1000px,calc((100vh - 190px) * 1.3))!important}
+.lc-bar.bg-bar{width:min(100%,1000px,calc((100vh - 190px) * 1.3))!important}
+.live-fs-reveal .live-grid,.live-fs-reveal .lc-bar.bg-bar{width:min(100%,calc((100vh - 220px) * 1.3))!important}
+.bg-cell{padding:1.1cqw 1.6cqw 1.2cqw!important}
+.bg-top .lc-logo{min-width:5cqw!important;height:3.4cqw!important;font-size:1.9cqw!important;padding:0 .7cqw!important;border-radius:.5cqw!important}
+.bg-tag{font-size:1.8cqw!important}
+.bg-info{font-size:2cqw!important;margin-left:2cqw!important}
+.bg-name{margin:1cqw 0 .6cqw 2cqw!important}
+.bg-title{font-size:2.6cqw!important}
+.bg-kbs{height:10cqw!important;font-size:8cqw!important}

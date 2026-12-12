@@ -20,7 +20,7 @@ function inkCenterShift(text, font, lineWidth) {
  * data: { title, cells: [{ team, short, color, tag, name, pos, from }] (12個, 左上から右へ・下へ) }
  */
 export function drawBidGrid(canvas, data) {
-  const COLS = 4, PAD = 36, GAP = 22, CW = 380, CH = 190, HEAD = 78, KB = 170;
+  const COLS = 3, PAD = 36, GAP = 22, CW = 500, CH = 190, HEAD = 78, KB = 170;
   const rows = Math.ceil(data.cells.length / COLS);
   const W = PAD * 2 + COLS * CW + (COLS - 1) * GAP;
   const H = HEAD + rows * CH + (rows - 1) * GAP + KB + PAD;
@@ -30,6 +30,13 @@ export function drawBidGrid(canvas, data) {
   g.textBaseline = 'middle'; g.textAlign = 'left';
   g.fillStyle = '#111'; g.font = `700 32px ${FONT}`; g.fillText(data.title || '', PAD, PAD + 8);
   const fit = (t, max, size, weight) => { let sz = size; g.font = `${weight} ${sz}px ${FONT}`; while (g.measureText(t).width > max && sz > 10) { sz -= 1; g.font = `${weight} ${sz}px ${FONT}`; } return sz; };
+  // 選手名・チーム名の文字サイズは、全チームの中でいちばん小さくなる値にそろえる
+  const nameMax = CW - 44 - 14;
+  let nameSz = 46;
+  data.cells.forEach((c) => { if (!c.name) return; g.font = `700 ${nameSz}px ${FONT}`; while (g.measureText(c.name).width > nameMax && nameSz > 10) { nameSz -= 1; g.font = `700 ${nameSz}px ${FONT}`; } });
+  let teamSz = 22;
+  const teamMax = (c, tx, tagW) => CW - (tx - 0) - tagW - 14;
+  data.cells.forEach((c) => { const short = c.short || ''; g.font = `900 20px ${FONT}`; const sw = Math.max(58, g.measureText(short).width + 20); const tx = 14 + sw + 10; const tagW = c.tag ? 70 : 0; g.font = `700 ${teamSz}px ${FONT}`; while (g.measureText(c.team || '').width > teamMax(c, tx, tagW) && teamSz > 10) { teamSz -= 1; g.font = `700 ${teamSz}px ${FONT}`; } });
   data.cells.forEach((c, i) => {
     const x = PAD + (i % COLS) * (CW + GAP); const y = HEAD + Math.floor(i / COLS) * (CH + GAP);
     g.fillStyle = '#fff'; g.fillRect(x, y, CW, CH);
@@ -43,10 +50,10 @@ export function drawBidGrid(canvas, data) {
     g.textAlign = 'left'; g.fillStyle = '#111';
     const tagW = c.tag ? 70 : 0;
     const tx = x + 14 + sw + 10;
-    fit(c.team || '', CW - (tx - x) - tagW - 14, 22, 700); g.fillText(c.team || '', tx, y + 14 + lh / 2 + 1);
+    g.font = `700 ${teamSz}px ${FONT}`; g.fillText(c.team || '', tx, y + 14 + lh / 2 + 1);
     if (c.tag) { g.fillStyle = RED; g.font = `700 20px ${FONT}`; g.textAlign = 'right'; g.fillText(c.tag, x + CW - 14, y + 14 + lh / 2 + 1); g.textAlign = 'left'; }
     if (c.name) {
-      g.fillStyle = '#111'; fit(c.name, CW - 44 - 14, 46, 700); g.fillText(c.name, x + 44, y + 100);
+      g.fillStyle = '#111'; g.font = `700 ${nameSz}px ${FONT}`; g.fillText(c.name, x + 44, y + 100);
       g.fillStyle = '#444'; g.font = `400 22px ${FONT}`; g.fillText(c.pos || '', x + 44, y + 140); g.fillText(c.from || '', x + 44, y + 168);
     } else { g.fillStyle = '#888'; g.font = `400 22px ${FONT}`; g.fillText('指名なし', x + 44, y + 110); }
   });
