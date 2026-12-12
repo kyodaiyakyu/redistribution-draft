@@ -160,6 +160,7 @@ app.post('/api/login', async (c) => {
 // ===== スタメン・投手陣（各チームが指名した選手から組む） =====
 const LINEUP_SLOTS = [...Array.from({ length: 9 }, (_, i) => `B${i + 1}`), ...Array.from({ length: 4 }, (_, i) => `BE${i + 1}`), ...Array.from({ length: 6 }, (_, i) => `SP${i + 1}`), ...Array.from({ length: 6 }, (_, i) => `RP${i + 1}`), 'CL'];
 const LINEUP_POS = ['捕', '一', '二', '三', '遊', '左', '中', '右', 'DH'];
+const BENCH_POS = ['捕手', '内野', '外野', '代打'];
 let lineupReady = false;
 async function ensureLineupTable(db) {
   if (lineupReady) return;
@@ -217,6 +218,10 @@ app.put('/api/lineup', requireTeam, async (c) => {
         if (seenPos.has(pos)) throw new AppError(`守備位置「${pos}」が重複しています`);
         seenPos.add(pos);
       }
+    }
+    if (isBench) {
+      pos = it.pos || null; // ベンチ入りの役割（捕手・内野・外野・代打）。未選択でも保存できる
+      if (pos && !BENCH_POS.includes(pos)) throw new AppError(`ベンチ入りの区分が正しくありません: ${pos}`);
     }
     seenSlot.add(it.slot); seenPlayer.add(id);
     stmts.push(db.prepare('INSERT INTO lineups (season_team_id, slot, season_player_id, pos) VALUES (?, ?, ?, ?)').bind(a.season_team_id, it.slot, id, pos));

@@ -58,9 +58,9 @@ export function drawLineup(canvas, data) {
     const cy = y + (ROW - 4) / 2;
     g.textBaseline = 'middle';
     if (o.no != null) { g.fillStyle = color; g.font = `700 30px ${FONT}`; g.textAlign = 'center'; g.fillText(String(o.no), x + 30, cy + 1); }
-    if (o.pos != null) { g.fillStyle = '#111'; g.font = `700 28px ${FONT}`; g.textAlign = 'center'; g.fillText(o.pos, x + 86, cy + 1); }
+    if (o.pos != null) { g.fillStyle = '#111'; g.font = `700 ${o.no != null ? 28 : 24}px ${FONT}`; g.textAlign = 'center'; g.fillText(o.pos, x + (o.no != null ? 86 : 112), cy + 1); }
     if (o.label) { g.fillStyle = '#666'; g.font = `400 20px ${FONT}`; g.textAlign = 'left'; g.fillText(o.label, x + 14, cy + 1); }
-    const nx = x + (o.no != null ? 130 : 100);
+    const nx = x + (o.no != null ? 130 : o.pos != null ? 152 : 100);
     const ncols = o.stats?.length || 0;
     const nameMax = x + colW - 8 - ncols * SC - 10 - nx;
     g.textAlign = 'left';

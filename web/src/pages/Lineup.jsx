@@ -10,6 +10,7 @@ const BENCH = Array.from({ length: 4 }, (_, i) => `BE${i + 1}`);
 const SPS = Array.from({ length: 6 }, (_, i) => `SP${i + 1}`);
 const RPS = Array.from({ length: 6 }, (_, i) => `RP${i + 1}`);
 const POS = ['捕', '一', '二', '三', '遊', '左', '中', '右', 'DH'];
+const BENCH_POS = ['捕手', '内野', '外野', '代打'];
 const DEFAULT_POS = ['捕', '一', '二', '三', '遊', '左', '中', '右', 'DH'];
 const FIT = { 捕: '捕手', 一: '内野手', 二: '内野手', 三: '内野手', 遊: '内野手', 左: '外野手', 中: '外野手', 右: '外野手' };
 const TEAMS = { g: '巨人', t: '阪神', yb: 'DeNA', c: '広島', d: '中日', s: 'ヤクルト', h: 'ソフトバンク', f: '日本ハム', e: '楽天', l: '西武', m: 'ロッテ', bs: 'オリックス', v: 'ハヤテ', a: 'オイシックス' };
@@ -91,7 +92,7 @@ export default function Lineup({ mode = 'view' }) {
     const statCells = vals.map((x, i) => <td key={i}>{x}</td>);
     if (!editable) return (<>{withPos && <td>{v.pos || ''}</td>}{blankPos && <td></td>}<td style={p ? { background: posColor(p.position, roleOf(stats, p.player_id)) } : {}}>{p ? p.name : ''}</td><td style={p ? npbStyle(p.npb_team_code) : {}}>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td>{statCells}</>);
     return (<>{blankPos && <td></td>}{withPos && <td><select value={v.pos || ''} onChange={(e) => set(slot, { pos: e.target.value })}><option value="">-</option>
-      {POS.filter((x) => x === v.pos || !usedPos(slot).has(x)).map((x) => <option key={x}>{x}</option>)}</select></td>}
+      {(slot.startsWith('BE') ? BENCH_POS : POS.filter((x) => x === v.pos || !usedPos(slot).has(x))).map((x) => <option key={x}>{x}</option>)}</select></td>}
       <td><select value={v.id || ''} onChange={(e) => (e.target.value ? set(slot, { id: Number(e.target.value) }) : clear(slot))}><option value="">（未選択）</option>{opts(list, slot)}</select>
         {withPos && fitWarn(slot) && <span style={{ color: '#c60', marginLeft: 6 }}>{fitWarn(slot)}</span>}</td>
       <td style={p ? npbStyle(p.npb_team_code) : {}}>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td>{statCells}</>);
@@ -112,7 +113,7 @@ export default function Lineup({ mode = 'view' }) {
     drawLineup(canvas, {
       statLabel: lbl, batHead: BAT_COLS.map((c) => c[0]), spHead: SP_COLS.map((c) => c[0]), rpHead: RP_COLS.map((c) => c[0]),
       title: state.season.name, teamName: team?.name, owner: team?.owner_name, color: team?.color,
-      bench: BENCH.map((s, i) => ({ label: `控え${i + 1}`, name: nm(slot(s)), team: tm(slot(s)), stats: st(slot(s), 'batting', BAT_COLS) })),
+      bench: BENCH.map((s, i) => ({ label: `控え${i + 1}`, pos: draft[s]?.pos || '', name: nm(slot(s)), team: tm(slot(s)), stats: st(slot(s), 'batting', BAT_COLS) })),
       bats: BATS.map((s, i) => ({ no: i + 1, pos: draft[s]?.pos || '', name: nm(slot(s)), team: tm(slot(s)), stats: st(slot(s), 'batting', BAT_COLS) })),
       sps: SPS.map((s, i) => ({ label: `先発${i + 1}`, name: nm(slot(s)), team: tm(slot(s)), stats: st(slot(s), 'pitching', SP_COLS) })),
       rps: RPS.map((s, i) => ({ label: `中継ぎ${i + 1}`, name: nm(slot(s)), team: tm(slot(s)), stats: st(slot(s), 'pitching', RP_COLS) })),
@@ -144,7 +145,7 @@ export default function Lineup({ mode = 'view' }) {
     <div className="row" style={{ alignItems: 'flex-start' }}>
       <div>
         {table('打順', BATS, batters, true, (s) => `${s.slice(1)}番`, BAT_COLS)}
-        {table('ベンチ入り（野手の控え）', BENCH, batters, false, (s) => `控え${s.slice(2)}`, BAT_COLS, 'batting')}
+        {table('ベンチ入り（野手の控え）', BENCH, batters, true, (s) => `控え${s.slice(2)}`, BAT_COLS, 'batting')}
       </div>
       <div>
         {table('先発ローテーション', SPS, pitchers, false, (s) => `先発${s.slice(2)}`, SP_COLS)}
