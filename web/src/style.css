@@ -195,3 +195,11 @@ body.busy button{cursor:progress;transition:opacity .1s .25s;opacity:.6}
 
 /* 指名表: 選択終了したチームの空きマス */
 td.fin{background:#d3d3d3!important;color:#555;font-weight:700}
+
+/* 選手一覧の絞り込み欄を中央ぞろえ */
+.pf{margin-left:auto;margin-right:auto}
+.pf-top{justify-content:center}
+.pf-check{align-self:center}
+.pf-bottom{justify-content:center}
+.pf-sort{flex:0 1 auto}
+.pf-count{margin-left:0}
