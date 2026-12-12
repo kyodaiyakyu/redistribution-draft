@@ -69,7 +69,7 @@ export default function Live() {
     const cnt = {}; bids.forEach((b) => { cnt[b.season_player_id] = (cnt[b.season_player_id] || 0) + 1; });
     const items = [...order].reverse().map((t) => bids.find((b) => b.season_team_id === t)).filter(Boolean)
       .map((b) => ({ teamId: b.season_team_id, bid: b, n: cnt[b.season_player_id] }));
-    return items.length ? { items, idx: 0 } : null;
+    return items.length ? { items, idx: 0, phase: 'kbs' } : null; // 各カードの前にKBSだけの画面を挟む
   };
   useEffect(() => {
     if (!bidSid) return undefined;
@@ -106,11 +106,13 @@ export default function Live() {
     const t = setTimeout(() => setPhase('kbs'), 12000);
     return () => clearTimeout(t);
   }, [phase, shown]);
-  useEffect(() => {
+  useEffect(() => { // 結果発表: KBSの画面(約2秒) → フェードでカード(8秒) → KBSの画面 → 次のカード …
     if (!reveal) return undefined;
-    const t = setTimeout(() => setReveal((r) => (r && r.idx + 1 < r.items.length ? { ...r, idx: r.idx + 1 } : null)), 8000);
+    const t = reveal.phase === 'kbs'
+      ? setTimeout(() => setReveal((r) => (r ? { ...r, phase: 'card' } : r)), 2200)
+      : setTimeout(() => setReveal((r) => (r && r.idx + 1 < r.items.length ? { ...r, idx: r.idx + 1, phase: 'kbs' } : null)), 8000);
     return () => clearTimeout(t);
-  }, [reveal?.idx, !!reveal]);
+  }, [reveal?.idx, reveal?.phase, !!reveal]);
   useEffect(() => { if (!year) return; api(`/api/stats?year=${year}`).then((rows) => { const m = {}; rows.forEach((r) => { m[`${r.player_id}|${r.level}|${r.kind}`] = r.data; }); setStats(m); }).catch(() => {}); }, [year]);
   useEffect(() => { if (state?.now) offset.current = state.now - Date.now(); }, [state?.now]);
   useEffect(() => { const f = () => setFs(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f); }, []);
@@ -151,12 +153,17 @@ export default function Live() {
     </div>
     {reveal && (() => {
       const it = reveal.items[reveal.idx]; const t = teamById[it.teamId]; const last = reveal.idx + 1 >= reveal.items.length;
+      const go = (idx) => setReveal({ ...reveal, idx, phase: 'kbs' });
       return (<>
         <div className="lc-bar"><span>1位入札 結果発表（{reveal.idx + 1} / {reveal.items.length}）</span>
-          <span>{reveal.idx > 0 && <button className="sub" onClick={() => setReveal({ ...reveal, idx: reveal.idx - 1 })}>前へ</button>}
-            {!last && <button onClick={() => setReveal({ ...reveal, idx: reveal.idx + 1 })}>次へ</button>}
+          <span>{reveal.idx > 0 && <button className="sub" onClick={() => go(reveal.idx - 1)}>前へ</button>}
+            {!last && <button onClick={() => go(reveal.idx + 1)}>次へ</button>}
             <button className="sub" onClick={() => setReveal(null)}>閉じる</button></span></div>
-        <AnnounceCard color={t?.color} team={t?.name} name={it.bid.player_name} pos={it.bid.position} from={TEAMS[it.bid.npb_team_code] || ''} />
+        <div className="live-stage">
+          <div className="stage-layer" style={{ opacity: reveal.phase === 'kbs' ? 1 : 0 }}><div className="live-card lc-kbsscreen"><div className="lc-kbs">KBS</div></div></div>
+          <div className="stage-layer" style={{ opacity: reveal.phase === 'card' ? 1 : 0 }}>
+            <AnnounceCard color={t?.color} team={t?.name} name={it.bid.player_name} pos={it.bid.position} from={TEAMS[it.bid.npb_team_code] || ''} /></div>
+        </div>
       </>);
     })()}
     {!reveal && lastBids && lastBids.round.bids?.length > 0 && <div><button className="sub" onClick={() => setReveal(buildReveal(lastBids.sid, lastBids.round))}>1位入札の結果発表を再生</button></div>}
