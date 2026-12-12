@@ -31,10 +31,47 @@ export default function Live() {
   const { state, picks, error } = useDraft((s) => (s?.sessions?.some((x) => x.status === 'active' || x.status === 'bidding') ? 5000 : 30000));
   const [stats, setStats] = useState({});
   const [tick, setTick] = useState(0);
+  const [reveal, setReveal] = useState(null); // 1位入札の結果発表 {items:[{teamId,bid,n}], idx}
+  const [lastBids, setLastBids] = useState(null); // 直近の入札ラウンド（再生用）
+  const watching = useRef(false); // 入札受付中を見ていた（締切の瞬間を検出する）
+  const stateRef = useRef(null);
   const [pinned, setPinned] = useState(null); // 最近の指名をクリックして発表カードに表示する指名
   const offset = useRef(0);
   const root = useRef(null);
   const year = state?.season?.year;
+  stateRef.current = state;
+  const liveSession = state?.sessions?.find((x) => ['active', 'bidding'].includes(x.status)) || null;
+  const bidSid = liveSession?.has_first_round_bid ? liveSession.id : null;
+  const bidStatus = liveSession?.status;
+  // 入札結果発表の並び: ウェーバー順（指名順）が下位のチームから
+  const buildReveal = (sid, round) => {
+    const order = stateRef.current?.sessions?.find((x) => x.id === sid)?.order || [];
+    const bids = round.bids || [];
+    const cnt = {}; bids.forEach((b) => { cnt[b.season_player_id] = (cnt[b.season_player_id] || 0) + 1; });
+    const items = [...order].reverse().map((t) => bids.find((b) => b.season_team_id === t)).filter(Boolean)
+      .map((b) => ({ teamId: b.season_team_id, bid: b, n: cnt[b.season_player_id] }));
+    return items.length ? { items, idx: 0 } : null;
+  };
+  useEffect(() => {
+    if (!bidSid) return undefined;
+    let dead = false;
+    const load = () => api(`/api/sessions/${bidSid}/bids`).then((info) => {
+      if (dead) return;
+      const r = info.rounds[info.rounds.length - 1];
+      if (!r) return;
+      if (r.status === 'open') { watching.current = true; setLastBids(null); return; }
+      setLastBids({ sid: bidSid, round: r });
+      if (watching.current) { watching.current = false; setReveal(buildReveal(bidSid, r)); } // 締切の瞬間に発表を始める
+    }).catch(() => {});
+    load();
+    const t = setInterval(() => { if (bidStatus === 'bidding' || watching.current) load(); }, 4000);
+    return () => { dead = true; clearInterval(t); };
+  }, [bidSid, bidStatus]);
+  useEffect(() => {
+    if (!reveal) return undefined;
+    const t = setTimeout(() => setReveal((r) => (r && r.idx + 1 < r.items.length ? { ...r, idx: r.idx + 1 } : r)), 8000);
+    return () => clearTimeout(t);
+  }, [reveal?.idx, !!reveal]);
   useEffect(() => { if (!year) return; api(`/api/stats?year=${year}`).then((rows) => { const m = {}; rows.forEach((r) => { m[`${r.player_id}|${r.level}|${r.kind}`] = r.data; }); setStats(m); }).catch(() => {}); }, [year]);
   useEffect(() => { if (state?.now) offset.current = state.now - Date.now(); }, [state?.now]);
   useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
@@ -70,7 +107,22 @@ export default function Live() {
       <div className="live-team" style={team ? { color: team.color || undefined } : {}}>{headline}</div>
       {cur.status === 'active' && <div className={`live-clock${urgent ? ' urgent' : ''}`}>{remain == null ? '--:--' : remain <= 0 ? '時間切れ処理中…' : fmtRemain(remain)}</div>}
     </div>
-    {card && (<div className="live-card" style={{ borderLeftColor: teamById[card.season_team_id]?.color || '#1d5139' }}>
+    {reveal && (() => {
+      const it = reveal.items[reveal.idx]; const t = teamById[it.teamId]; const last = reveal.idx + 1 >= reveal.items.length;
+      return (<div className="live-card" style={{ borderLeftColor: t?.color || '#1d5139' }}>
+        <div className="lc-bar"><span>1位入札 結果発表（{reveal.idx + 1} / {reveal.items.length}）</span>
+          <span>{reveal.idx > 0 && <button className="sub" onClick={() => setReveal({ ...reveal, idx: reveal.idx - 1 })}>前へ</button>}
+            {!last && <button onClick={() => setReveal({ ...reveal, idx: reveal.idx + 1 })}>次へ</button>}
+            <button className="sub" onClick={() => setReveal(null)}>閉じる</button></span></div>
+        <div className="lc-team" style={{ color: t?.color || undefined }}>{t?.name}</div>
+        <div className="lc-name">{it.bid.player_name}</div>
+        <div className="lc-info">{it.bid.position}</div>
+        <div className="lc-info">{TEAMS[it.bid.npb_team_code] || ''}</div>
+        {it.n > 1 && <div className="lc-tag">{it.n}球団競合 → 抽選</div>}
+      </div>);
+    })()}
+    {!reveal && lastBids && lastBids.round.bids?.length > 0 && <div><button className="sub" onClick={() => setReveal(buildReveal(lastBids.sid, lastBids.round))}>1位入札の結果発表を再生</button></div>}
+    {!reveal && card && (<div className="live-card" style={{ borderLeftColor: teamById[card.season_team_id]?.color || '#1d5139' }}>
       <div className="lc-team" style={{ color: teamById[card.season_team_id]?.color || undefined }}>{teamById[card.season_team_id]?.name}</div>
       <div className="lc-name">{card.player_name}</div>
       <div className="lc-info">{card.position}</div>

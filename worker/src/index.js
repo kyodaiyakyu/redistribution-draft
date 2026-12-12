@@ -129,7 +129,7 @@ app.get('/api/sessions/:id/bids', async (c) => {
       const { results } = await db.prepare('SELECT season_team_id FROM bids WHERE bid_round_id = ?').bind(r.id).all();
       r.submitted = results.map((x) => x.season_team_id); // 誰が入札済みかのみ公開
     } else {
-      const { results } = await db.prepare(`SELECT b.season_team_id, b.season_player_id, b.result, pl.name AS player_name
+      const { results } = await db.prepare(`SELECT b.season_team_id, b.season_player_id, b.result, pl.name AS player_name, sp.position, sp.npb_team_code
         FROM bids b JOIN season_players sp ON sp.id = b.season_player_id JOIN players pl ON pl.id = sp.player_id WHERE b.bid_round_id = ?`).bind(r.id).all();
       r.bids = results;
     }

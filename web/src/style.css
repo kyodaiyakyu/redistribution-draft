@@ -213,3 +213,5 @@ table.lt select{width:100%;max-width:100%;box-sizing:border-box}
 .lc-team{font-size:clamp(22px,3.2vw,40px);font-weight:700}
 .lc-name{font-size:clamp(44px,9vw,120px);font-weight:700;letter-spacing:.08em;line-height:1.15;margin:.35em 0 .3em}
 .lc-info{font-size:clamp(22px,3.2vw,40px);color:#333;line-height:1.5}
+.lc-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;color:#666;margin-bottom:10px}.lc-bar button{margin-left:6px}
+.lc-tag{display:inline-block;margin-top:10px;background:#c0392b;color:#fff;font-size:clamp(18px,2.6vw,32px);font-weight:700;padding:4px 18px;border-radius:4px}
