@@ -95,7 +95,7 @@ export default function Live() {
     const order = stateRef.current?.sessions?.find((x) => x.id === sid)?.order || [];
     const bids = round.bids || [];
     const cnt = {}; bids.forEach((b) => { cnt[b.season_player_id] = (cnt[b.season_player_id] || 0) + 1; });
-    const items = [...order].reverse().map((t) => bids.find((b) => b.season_team_id === t)).filter(Boolean)
+    const items = order.map((t) => bids.find((b) => b.season_team_id === t)).filter(Boolean)
       .map((b) => ({ teamId: b.season_team_id, bid: b, n: cnt[b.season_player_id] }));
     return items.length ? { items, idx: 0, phase: 'kbs', to: null } : null; // 各カードの前にKBSだけの画面を挟む
   };
