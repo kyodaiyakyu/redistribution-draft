@@ -49,10 +49,12 @@ export default function Live() {
   const [lastBids, setLastBids] = useState(null); // 直近の入札ラウンド（再生用）
   const watching = useRef(false); // 入札受付中を見ていた（締切の瞬間を検出する）
   const stateRef = useRef(null);
-  const [announce, setAnnounce] = useState(null); // 全画面中、新しい指名が入ったら発表カードを大きく出す(指名のid)
+  const [shown, setShown] = useState(null); // 発表カードに出している指名のid
+  const [phase, setPhase] = useState('kbs'); // 'kbs'=KBSだけの画面 / 'card'=発表カード（フェードで切り替わる）
   const seenPick = useRef(null);
+  const introTimer = useRef(null);
+  useEffect(() => () => clearTimeout(introTimer.current), []);
   const [fs, setFs] = useState(false); // 全画面表示中
-  const [pinned, setPinned] = useState(null); // 最近の指名をクリックして発表カードに表示する指名
   const offset = useRef(0);
   const root = useRef(null);
   const year = state?.season?.year;
@@ -85,18 +87,25 @@ export default function Live() {
     return () => { dead = true; clearInterval(t); };
   }, [bidSid, bidStatus]);
   useEffect(() => {
-    if (!state || !picks) return;
+    if (!state) return undefined;
+    const n = Number(String(state.pickVersion || '').split(':')[0]) || 0;
+    if (n > 0 && picks.length === 0) return undefined; // 指名の一覧が届くまで待つ
     // 1位入札の結果（入札があるセッションの1巡目）は結果発表で出すので、ここでは対象外
     const ok = picks.filter((p) => p.player_name && !(p.round === 1 && state.sessions.find((x) => x.id === p.session_id)?.has_first_round_bid));
     const mx = ok.reduce((m, p) => Math.max(m, p.id), 0);
-    if (seenPick.current == null) { seenPick.current = mx; return; } // 開いた時点の指名では出さない
-    if (mx > seenPick.current) { seenPick.current = mx; if (document.fullscreenElement) setAnnounce(mx); }
+    if (seenPick.current == null) { seenPick.current = mx; if (mx) { setShown(mx); setPhase('card'); } return undefined; } // 開いた時点の最新の指名を出す
+    if (mx > seenPick.current) { // 新しい指名: いったんKBSだけの画面にして、フェードで発表カードへ
+      seenPick.current = mx; setPhase('kbs');
+      clearTimeout(introTimer.current); // 状態の更新で取り消されないよう、effectの外のタイマーで持つ
+      introTimer.current = setTimeout(() => { setShown(mx); setPhase('card'); }, 2200);
+    }
+    return undefined;
   }, [picks, state]);
-  useEffect(() => {
-    if (announce == null) return undefined;
-    const t = setTimeout(() => setAnnounce(null), 12000);
+  useEffect(() => { // 発表カードは12秒たつとKBSの画面に戻る
+    if (phase !== 'card') return undefined;
+    const t = setTimeout(() => setPhase('kbs'), 12000);
     return () => clearTimeout(t);
-  }, [announce]);
+  }, [phase, shown]);
   useEffect(() => {
     if (!reveal) return undefined;
     const t = setTimeout(() => setReveal((r) => (r && r.idx + 1 < r.items.length ? { ...r, idx: r.idx + 1 } : null)), 8000);
@@ -120,9 +129,8 @@ export default function Live() {
   const hideR1 = !!cur.has_first_round_bid && (cur.status === 'bidding' || !!reveal);
   const recent = [...picks].filter((p) => p.session_id === cur.id && !(hideR1 && p.round === 1)).sort((a, b) => b.id - a.id).slice(0, 8);
   const next = upcoming(cur, 4);
-  const announceCard = announce != null ? picks.find((p) => p.id === announce) : null;
+  const shownPick = shown != null ? picks.find((p) => p.id === shown) : null;
   // 指名発表カード: クリックで選んだ指名、なければ直近の指名（パスは除く）
-  const card = recent.find((p) => p.id === pinned) || recent.find((p) => p.player_name);
   const headline = {
     active: team ? team.name : '', bidding: '1位入札 受付中', paused: '一時停止中', pending: 'ドラフト開始前', completed: '全指名が終了しました',
   }[cur.status] || '';
@@ -130,7 +138,7 @@ export default function Live() {
   const urgent = remain != null && remain <= 5 * 60 * 1000;
   void tick;
 
-  return (<div className={`live${fs && (reveal || announce != null) ? ' live-fs-reveal' : ''}`} ref={root}>
+  return (<div className={`live${fs ? ' live-fs-reveal' : ''}`} ref={root}>
     <div className="live-top">
       <span>{state.season.name}</span>
       <b>{cur.label}</b>
@@ -152,16 +160,17 @@ export default function Live() {
       </>);
     })()}
     {!reveal && lastBids && lastBids.round.bids?.length > 0 && <div><button className="sub" onClick={() => setReveal(buildReveal(lastBids.sid, lastBids.round))}>1位入札の結果発表を再生</button></div>}
-    {!reveal && announceCard && (<>
-      <div className="lc-bar"><span>指名発表</span><span><button className="sub" onClick={() => setAnnounce(null)}>閉じる</button></span></div>
-      <AnnounceCard color={teamById[announceCard.season_team_id]?.color} team={teamById[announceCard.season_team_id]?.name} name={announceCard.player_name} pos={announceCard.position} from={TEAMS[announceCard.npb_team_code] || ''} />
-    </>)}
-    {!reveal && !announceCard && card && <AnnounceCard color={teamById[card.season_team_id]?.color} team={teamById[card.season_team_id]?.name} name={card.player_name} pos={card.position} from={TEAMS[card.npb_team_code] || ''} />}
+    {fs && !reveal && <div className="live-mini" style={team ? { color: team.color && '#fff' } : {}}>{headline}{sub ? `　${sub}` : ''}{cur.status === 'active' && remain != null ? `　${remain <= 0 ? '時間切れ処理中…' : fmtRemain(remain)}` : ''}</div>}
+    {!reveal && (<div className="live-stage">
+      <div className="stage-layer" style={{ opacity: phase === 'kbs' || !shownPick ? 1 : 0 }}><div className="live-card lc-kbsscreen"><div className="lc-kbs">KBS</div></div></div>
+      {shownPick && <div className="stage-layer" style={{ opacity: phase === 'card' ? 1 : 0 }}>
+        <AnnounceCard color={teamById[shownPick.season_team_id]?.color} team={teamById[shownPick.season_team_id]?.name} name={shownPick.player_name} pos={shownPick.position} from={TEAMS[shownPick.npb_team_code] || ''} /></div>}
+    </div>)}
     {next.length > 0 && <div className="live-next"><b>次の手番（予定）</b>{next.map((n, i) => (
       <span key={i} className="live-chip" style={{ background: teamById[n.teamId]?.color || '#1d5139' }}>{n.round !== cur.current_round ? `${n.round}巡 ` : ''}{teamById[n.teamId]?.name}</span>))}</div>}
     <div className="live-feed"><b>最近の指名</b>
       {recent.length === 0 && <p style={{ opacity: .7 }}>{hideR1 ? '1位入札の結果は、発表までお待ちください。' : 'まだ指名はありません。'}</p>}
-      {recent.map((p) => (<div key={p.id} className="live-pick" style={p.player_name ? { cursor: 'pointer' } : {}} title={p.player_name ? 'クリックで発表カードに表示' : ''} onClick={() => p.player_name && setPinned(p.id)}>
+      {recent.map((p) => (<div key={p.id} className="live-pick" style={p.player_name ? { cursor: 'pointer' } : {}} title={p.player_name ? 'クリックで発表カードに表示' : ''} onClick={() => { if (p.player_name) { setShown(p.id); setPhase('card'); } }}>
         <span className="live-chip" style={{ background: teamById[p.season_team_id]?.color || '#1d5139' }}>{teamById[p.season_team_id]?.name}</span>
         <span className="live-round">{p.round}巡</span>
         {p.player_name
