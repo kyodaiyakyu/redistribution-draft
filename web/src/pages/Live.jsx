@@ -84,7 +84,7 @@ export default function Live() {
   }, [bidSid, bidStatus]);
   useEffect(() => {
     if (!reveal) return undefined;
-    const t = setTimeout(() => setReveal((r) => (r && r.idx + 1 < r.items.length ? { ...r, idx: r.idx + 1 } : r)), 8000);
+    const t = setTimeout(() => setReveal((r) => (r && r.idx + 1 < r.items.length ? { ...r, idx: r.idx + 1 } : null)), 8000);
     return () => clearTimeout(t);
   }, [reveal?.idx, !!reveal]);
   useEffect(() => { if (!year) return; api(`/api/stats?year=${year}`).then((rows) => { const m = {}; rows.forEach((r) => { m[`${r.player_id}|${r.level}|${r.kind}`] = r.data; }); setStats(m); }).catch(() => {}); }, [year]);
@@ -100,7 +100,9 @@ export default function Live() {
   const serverNow = Date.now() + offset.current;
   const team = teamById[cur.current_team_id];
   const remain = cur.status === 'active' && cur.deadline_at ? Date.parse(cur.deadline_at) - serverNow : null;
-  const recent = [...picks].filter((p) => p.session_id === cur.id).sort((a, b) => b.id - a.id).slice(0, 8);
+  // 1位入札の受付中・結果発表中は、1巡目の指名（入札結果）を隠す
+  const hideR1 = !!cur.has_first_round_bid && (cur.status === 'bidding' || !!reveal);
+  const recent = [...picks].filter((p) => p.session_id === cur.id && !(hideR1 && p.round === 1)).sort((a, b) => b.id - a.id).slice(0, 8);
   const next = upcoming(cur, 4);
   // 指名発表カード: クリックで選んだ指名、なければ直近の指名（パスは除く）
   const card = recent.find((p) => p.id === pinned) || recent.find((p) => p.player_name);
@@ -137,7 +139,7 @@ export default function Live() {
     {next.length > 0 && <div className="live-next"><b>次の手番（予定）</b>{next.map((n, i) => (
       <span key={i} className="live-chip" style={{ background: teamById[n.teamId]?.color || '#1d5139' }}>{n.round !== cur.current_round ? `${n.round}巡 ` : ''}{teamById[n.teamId]?.name}</span>))}</div>}
     <div className="live-feed"><b>最近の指名</b>
-      {recent.length === 0 && <p style={{ opacity: .7 }}>まだ指名はありません。</p>}
+      {recent.length === 0 && <p style={{ opacity: .7 }}>{hideR1 ? '1位入札の結果は、発表までお待ちください。' : 'まだ指名はありません。'}</p>}
       {recent.map((p) => (<div key={p.id} className="live-pick" style={p.player_name ? { cursor: 'pointer' } : {}} title={p.player_name ? 'クリックで発表カードに表示' : ''} onClick={() => p.player_name && setPinned(p.id)}>
         <span className="live-chip" style={{ background: teamById[p.season_team_id]?.color || '#1d5139' }}>{teamById[p.season_team_id]?.name}</span>
         <span className="live-round">{p.round}巡</span>
