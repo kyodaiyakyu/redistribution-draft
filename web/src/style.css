@@ -292,3 +292,18 @@ table.lt select{width:100%;max-width:100%;box-sizing:border-box}
 .bg-name{margin:1cqw 0 .6cqw 2cqw!important}
 .bg-title{font-size:2.6cqw!important}
 .bg-kbs{height:10cqw!important;font-size:8cqw!important}
+
+/* 指名候補リスト */
+.qol{list-style:none;margin:0;padding:0}
+.qitem{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line,#d6d9e0);border-radius:8px;margin-bottom:6px;background:#fff;flex-wrap:wrap}
+.qitem.dragging{box-shadow:0 4px 14px rgba(0,0,0,.25);background:#f1f8f3}
+.qitem.gone{opacity:.55}
+.qgrip{cursor:grab;touch-action:none;user-select:none;font-size:20px;padding:2px 8px;color:#667}
+.qno{min-width:2em;text-align:right;font-weight:700;color:#1d5139}
+.qname{flex:1 1 160px;min-width:0}
+.qteam{padding:1px 8px;border-radius:4px;font-size:12px}
+.qgone{color:#c60;font-size:12px}
+.qbtns{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.qjump{max-width:84px}
+.qhead{justify-content:space-between;margin:4px 0}
+.muted{color:#667;font-size:13px}

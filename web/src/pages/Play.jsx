@@ -1,6 +1,7 @@
 import Lineup from './Lineup.jsx';
 import ProxyNominate from './ProxyNominate.jsx';
 import PushSettings from './PushSettings.jsx';
+import QueueList from './QueueList.jsx';
 import React, { useEffect, useState, useCallback } from 'react';
 import { api, setToken, getToken, fmtTime } from '../api.js';
 import { PlayerBrowser } from './Players.jsx';
@@ -13,7 +14,7 @@ export default function Play() {
   const { state, picks, reload } = useDraft(undefined, me?.team?.id);
   const [teamId, setTeamId] = useState(''); const [pin, setPin] = useState('');
   const [msg, setMsg] = useState(''); const [players, setPlayers] = useState([]);
-  const [queue, setQueue] = useState([]); const [view, setView] = useState('pick'); // pick: 選手を選ぶ / board: 指名表 / mine: 自チームの指名選手
+  const [queue, setQueue] = useState([]); const [queueSid, setQueueSid] = useState(null); const [view, setView] = useState('pick'); // pick: 選手を選ぶ / board: 指名表 / mine: 自チームの指名選手
   const [stats, setStats] = useState({});
   const loadMe = useCallback(() => api('/api/me').then(setMe).catch(() => setMe({ role: null })), []);
   useEffect(() => { loadMe(); }, [loadMe]);
@@ -21,7 +22,10 @@ export default function Play() {
   useEffect(() => { api('/api/players').then(setPlayers).catch(() => {}); }, [state?.pickVersion]);
   const active = state?.sessions.find((s) => ['active', 'bidding'].includes(s.status));
   const myId = me?.team?.id;
-  useEffect(() => { if (active && myId) api(`/api/sessions/${active.id}/queue`).then(setQueue).catch(() => {}); }, [active?.id, myId]);
+  useEffect(() => { // セッションが変わったら、読み込み済みの印を外す（読み込めるまで保存させない）
+    setQueueSid(null);
+    if (active && myId) { const sid = active.id; api(`/api/sessions/${sid}/queue`).then((q) => { setQueue(q); setQueueSid(sid); }).catch(() => {}); }
+  }, [active?.id, myId]);
 
   const run = async (fn, ok) => { try { await fn(); setMsg(ok || '完了しました'); reload(); } catch (e) { setMsg(e.message); } };
   const login = () => run(async () => { const r = await api('/api/login', { method: 'POST', body: { teamId: Number(teamId), pin } }); setToken(r.token); await loadMe(); }, 'ログインしました');
@@ -38,7 +42,12 @@ export default function Play() {
   const year = state.season?.year;
   const mineCount = picks.filter((p) => p.season_team_id === myId && p.season_player_id).length;
   const byId = Object.fromEntries(players.map((p) => [p.id, p]));
-  const saveQueue = (ids) => { setQueue(ids); return api(`/api/sessions/${active.id}/queue`, { method: 'PUT', body: ids }); };
+  // 保存に成功してから画面の並びを更新する（失敗しても、保存済みの候補は消えない）。読み込み前は保存しない
+  const saveQueue = async (ids) => {
+    if (queueSid !== active.id) throw new Error('候補リストを読み込めていません');
+    await api(`/api/sessions/${active.id}/queue`, { method: 'PUT', body: ids });
+    setQueue(ids);
+  };
   return (<>
     <div className="card row"><b>{me.team.name}</b>
       <button className="sub" onClick={async () => { await api('/api/logout', { method: 'POST' }); setToken(null); loadMe(); }}>ログアウト</button>
@@ -66,11 +75,10 @@ export default function Play() {
         actions={(p) => (<>
           {bidding && <button onClick={() => run(() => api(`/api/sessions/${active.id}/bid`, { method: 'POST', body: { season_player_id: p.id } }), `${p.name}に入札しました`)}>入札</button>}
           {myTurn && <button onClick={() => confirm(`${p.name} を指名しますか？`) && run(() => api(`/api/sessions/${active.id}/pick`, { method: 'POST', body: { season_player_id: p.id } }), `${p.name}を指名しました`)}>指名</button>}
-          <button className="sub" disabled={queue.includes(p.id)} onClick={() => saveQueue([...queue, p.id])}>候補に追加</button></>)} />
+          <button className="sub" disabled={queueSid !== active.id || queue.includes(p.id)} onClick={() => run(() => saveQueue([...queue, p.id]), `${p.name}を候補に追加しました（${queue.length + 1}番目）`)}>{queue.includes(p.id) ? '候補済' : '候補に追加'}</button></>)} />
       <h3>指名候補リスト（上から順に自動指名）</h3>
-      <ol>{queue.map((id, i) => (<li key={id}>{byId[id]?.name || id}{byId[id]?.drafted_by ? '（指名済）' : ''}
-        <button className="sub" disabled={!i} onClick={() => { const a = [...queue]; [a[i - 1], a[i]] = [a[i], a[i - 1]]; saveQueue(a); }}>↑</button>
-        <button className="sub" onClick={() => saveQueue(queue.filter((x) => x !== id))}>削除</button></li>))}</ol>
+      <p className="muted">つかんでドラッグ、または ↑↓・先頭へ・末尾へ・順位指定で並べ替えできます。変更はすぐ保存され、「元に戻す」で直前の状態に戻せます。</p>
+      <QueueList queue={queue} byId={byId} loaded={queueSid === active.id} onSave={saveQueue} />
     </>))}
     <hr style={{ margin: '24px 0', border: 0, borderTop: '1px solid var(--line)' }} />
     <Lineup mode="edit" />
