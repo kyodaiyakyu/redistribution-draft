@@ -98,7 +98,7 @@ export default function Lineup({ mode = 'view' }) {
       <td style={p ? npbStyle(p.npb_team_code) : {}}>{p ? (TEAMS[p.npb_team_code] || '') : ''}</td>{statCells}</>);
   };
   // 列幅は表の種類によらず揃える（ラベル・守備・選手・元球団・成績各列）
-  const W = { label: 54, pos: 56, name: 200, team: 84, stat: 64 };
+  const W = { label: 54, pos: 76, name: 250, team: 84, stat: 64 };
   const table = (title, slots, list, withPos, labelOf, cols, kindArg) => { const blank = !withPos && kindArg === 'batting'; const posCol = withPos || blank; return (<div className="card"><h3>{title}</h3><div className="scroll" style={{ border: 0 }}><table className="lt" style={{ tableLayout: 'fixed', width: W.label + (posCol ? W.pos : 0) + W.name + W.team + W.stat * cols.length }}>
     <colgroup><col style={{ width: W.label }} />{posCol && <col style={{ width: W.pos }} />}<col style={{ width: W.name }} /><col style={{ width: W.team }} />{cols.map(([l]) => <col key={l} style={{ width: W.stat }} />)}</colgroup>
     <thead><tr><th></th>{posCol && <th>{withPos ? (slots[0]?.startsWith('BE') ? '役割' : '守備') : ''}</th>}<th>選手</th><th>元球団</th>{cols.map(([l]) => <th key={l}>{l}</th>)}</tr></thead>

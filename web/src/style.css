@@ -307,3 +307,7 @@ table.lt select{width:100%;max-width:100%;box-sizing:border-box}
 .qjump{max-width:84px}
 .qhead{justify-content:space-between;margin:4px 0}
 .muted{color:#667;font-size:13px}
+/* スタメン表: スマホでも列幅を保つ（table{display:block} だと列が潰れて名前が見えなくなる） */
+table.lt{display:table;max-width:none;overflow:visible;font-size:13px}
+table.lt select{min-width:0;min-height:34px;font-size:14px;padding:2px 2px}
+table.lt th,table.lt td{white-space:nowrap}
