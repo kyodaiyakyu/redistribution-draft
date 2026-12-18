@@ -1,3 +1,4 @@
+import { usePlayers } from '../playerStore.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, posColor, npbStyle } from '../api.js';
 import { useDraft } from './useState.js';
@@ -19,7 +20,7 @@ const TEAMS = { g: '巨人', t: '阪神', yb: 'DeNA', c: '広島', d: '中日', 
 export default function Lineup({ mode = 'view' }) {
   const editMode = mode === 'edit';
   const { state, picks } = useDraft(editMode ? 60000 : undefined);
-  const [players, setPlayers] = useState([]);
+  const players = usePlayers(picks);
   const [rows, setRows] = useState([]);
   const [stats, setStats] = useState({}); // 役割判定・色分け用（昨年度）
   const [dispStats, setDispStats] = useState({}); // 画面と画像に出す成績
@@ -40,7 +41,6 @@ export default function Lineup({ mode = 'view' }) {
   const loadMe = useCallback(() => api('/api/me').then(setMe).catch(() => setMe({ role: null })), []);
   const loadLineups = useCallback(() => api('/api/lineups').then(setRows).catch(() => {}), []);
   useEffect(() => { loadMe(); loadLineups(); }, [loadMe, loadLineups]);
-  useEffect(() => { api('/api/players').then(setPlayers).catch(() => {}); }, [picks.length]);
   const loadStats = (y) => api(`/api/stats?year=${y}`).then((r) => { const m = {}; r.forEach((x) => { m[`${x.player_id}|${x.level}|${x.kind}`] = x.data; }); return m; });
   useEffect(() => { if (year) loadStats(year).then(setStats).catch(() => {}); }, [year]);
   useEffect(() => { if (statYear) loadStats(statYear).then(setDispStats).catch(() => setDispStats({})); }, [statYear]);

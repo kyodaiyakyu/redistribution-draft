@@ -1,3 +1,4 @@
+import { usePlayers } from '../playerStore.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { api, posColor, npbStyle } from '../api.js';
 import { useDraft } from './useState.js';
@@ -8,12 +9,11 @@ const TEAMS = { g: '巨人', t: '阪神', yb: 'DeNA', c: '広島', d: '中日', 
 
 export default function Teams() {
   const { state, picks, error } = useDraft();
-  const [players, setPlayers] = useState([]);
+  const players = usePlayers(picks);
   const [stats, setStats] = useState({});
   const [sel, setSel] = useState(null);
   const year = state?.season?.year;
 
-  useEffect(() => { api('/api/players').then(setPlayers).catch(() => {}); }, [picks.length]);
   useEffect(() => {
     if (!year) return;
     api(`/api/stats?year=${year}`).then((rows) => { const m = {}; rows.forEach((r) => { m[`${r.player_id}|${r.level}|${r.kind}`] = r.data; }); setStats(m); }).catch(() => {});

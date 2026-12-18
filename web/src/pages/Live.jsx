@@ -109,7 +109,7 @@ function BidGrid({ data }) {
 
 // 大画面向けのライブ表示（通話しながら全員で眺める用）
 export default function Live() {
-  const { state, picks, error } = useDraft((s) => (!s ? 3000 : s.sessions?.some((x) => x.status === 'active' || x.status === 'bidding') ? 5000 : 30000));
+  const { state, picks, error } = useDraft((s) => (!s ? 3000 : s.sessions?.some((x) => x.status === 'active' || x.status === 'bidding') ? 10000 : 30000));
   const [stats, setStats] = useState({});
   const [tick, setTick] = useState(0);
   const [reveal, setReveal] = useState(null); // 1位入札の結果発表 {items:[{teamId,bid,n}], idx}
@@ -156,7 +156,7 @@ export default function Live() {
       if (watching.current) { watching.current = false; setReveal(buildReveal(bidSid, r)); } // 締切の瞬間に発表を始める
     }).catch(() => {});
     load();
-    const t = setInterval(() => { if (bidStatus === 'bidding' || watching.current) load(); }, 4000);
+    const t = setInterval(() => { if (bidStatus === 'bidding' || watching.current) load(); }, 8000);
     return () => { dead = true; clearInterval(t); };
   }, [bidSid, bidStatus]);
   useEffect(() => {

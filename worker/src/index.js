@@ -102,10 +102,26 @@ app.get('/api/picks', async (c) => {
   return c.json(results);
 });
 
+// 変化の少ない一覧は、短時間だけ Cloudflare のキャッシュに載せて、D1 の読み取りを減らす
+async function edgeCached(c, ttl, produce) {
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  const key = new Request(new URL(c.req.url).toString(), { method: 'GET' });
+  if (cache) { try { const hit = await cache.match(key); if (hit) return hit; } catch { /* キャッシュが使えなくても動く */ } }
+  const data = await produce();
+  const res = new Response(JSON.stringify(data), { headers: { 'content-type': 'application/json; charset=UTF-8', 'Cache-Control': `public, max-age=${ttl}` } });
+  if (cache) { try { c.executionCtx.waitUntil(cache.put(key, res.clone())); } catch { /* 同上 */ } }
+  return res;
+}
+
 app.get('/api/players', async (c) => {
   const db = c.env.DB;
   const season = await currentSeason(db, c.req.query('season'));
   if (!season) return c.json([]);
+  if (c.req.query('base') === '1') { // 指名済み(drafted_by)を含まない軽い版。指名済みは画面側で picks から付ける
+    return edgeCached(c, 120, async () => (await db.prepare(`SELECT sp.id, sp.player_id, pl.name, pl.name_kana, pl.birth_date, pl.throws, pl.bats, sp.pool, sp.roster_class,
+        sp.npb_team_code, sp.status, sp.position, sp.pitcher_role, sp.salary, sp.newcomer_type, sp.uniform_no, sp.note
+      FROM season_players sp JOIN players pl ON pl.id = sp.player_id WHERE sp.season_id = ? ORDER BY sp.salary DESC, pl.name`).bind(season.id).all()).results);
+  }
   const { results } = await db.prepare(`SELECT sp.id, sp.player_id, pl.name, pl.name_kana, pl.birth_date, pl.throws, pl.bats, sp.pool, sp.roster_class,
       sp.npb_team_code, sp.status, sp.position, sp.pitcher_role, sp.salary, sp.newcomer_type, sp.uniform_no, sp.note,
       (SELECT p.season_team_id FROM picks p WHERE p.season_id = sp.season_id AND p.season_player_id = sp.id AND p.voided = 0) AS drafted_by
@@ -116,8 +132,10 @@ app.get('/api/players', async (c) => {
 app.get('/api/stats', async (c) => {
   const db = c.env.DB;
   const year = Number(c.req.query('year'));
-  const { results } = await db.prepare('SELECT player_id, level, kind, team_code, data_json FROM player_stats WHERE year = ?').bind(year).all();
-  return c.json(results.map((r) => ({ ...r, data: JSON.parse(r.data_json), data_json: undefined })));
+  return edgeCached(c, 300, async () => {
+    const { results } = await db.prepare('SELECT player_id, level, kind, team_code, data_json FROM player_stats WHERE year = ?').bind(year).all();
+    return results.map((r) => ({ ...r, data: JSON.parse(r.data_json), data_json: undefined }));
+  });
 });
 
 app.get('/api/sessions/:id/bids', async (c) => {

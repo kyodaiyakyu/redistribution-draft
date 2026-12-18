@@ -2,6 +2,7 @@ import Lineup from './Lineup.jsx';
 import ProxyNominate from './ProxyNominate.jsx';
 import PushSettings from './PushSettings.jsx';
 import QueueList from './QueueList.jsx';
+import { usePlayers } from '../playerStore.js';
 import React, { useEffect, useState, useCallback } from 'react';
 import { api, setToken, getToken, fmtTime } from '../api.js';
 import { PlayerBrowser } from './Players.jsx';
@@ -13,13 +14,13 @@ export default function Play() {
   const [me, setMe] = useState(null);
   const { state, picks, reload } = useDraft(undefined, me?.team?.id);
   const [teamId, setTeamId] = useState(''); const [pin, setPin] = useState('');
-  const [msg, setMsg] = useState(''); const [players, setPlayers] = useState([]);
+  const [msg, setMsg] = useState('');
+  const players = usePlayers(picks);
   const [queue, setQueue] = useState([]); const [queueSid, setQueueSid] = useState(null); const [view, setView] = useState('pick'); // pick: 選手を選ぶ / board: 指名表 / mine: 自チームの指名選手
   const [stats, setStats] = useState({});
   const loadMe = useCallback(() => api('/api/me').then(setMe).catch(() => setMe({ role: null })), []);
   useEffect(() => { loadMe(); }, [loadMe]);
   useEffect(() => { const y = state?.season?.year; if (!y) return; api(`/api/stats?year=${y}`).then((rows) => { const m = {}; rows.forEach((r) => { m[`${r.player_id}|${r.level}|${r.kind}`] = r.data; }); setStats(m); }).catch(() => {}); }, [state?.season?.year]);
-  useEffect(() => { api('/api/players').then(setPlayers).catch(() => {}); }, [state?.pickVersion]);
   const active = state?.sessions.find((s) => ['active', 'bidding'].includes(s.status));
   const myId = me?.team?.id;
   useEffect(() => { // セッションが変わったら、読み込み済みの印を外す（読み込めるまで保存させない）
