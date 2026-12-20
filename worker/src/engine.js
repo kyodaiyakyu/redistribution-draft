@@ -1,6 +1,6 @@
 // ドラフト進行エンジン（D1を操作）
 import {
-  findNextTurn, computeDeadline, decideAutoAction, validateManualPick, tallyBids, nextActiveTime,
+  findNextTurn, computeDeadline, decideAutoAction, validateManualPick, tallyBids, nextActiveTime, isInPause,
 } from './logic.js';
 import { queueNotification } from './notify.js';
 
@@ -128,9 +128,9 @@ async function startTurn(db, session, season, turn, nowMs) {
   await queueNotification(db, {
     kind: 'turn',
     dedupeKey: `turn:${session.id}:${turn.round}:${turn.teamId}`,
-    sendAfter: nextActiveTime(nowMs, pause),
+    sendAfter: nowMs, // 進行停止中でも、手番が回った時点ですぐ通知する
     teamId: turn.teamId,
-    text: `【${session.label}】${turn.round}巡目 ${t.name} の手番です（締切 ${fmtJst(deadline)}）`,
+    text: `【${session.label}】${turn.round}巡目 ${t.name} の手番です（締切 ${fmtJst(deadline)}）${isInPause(nowMs, pause) ? '※進行停止中のため、時間は再開後から進みます' : ''}`,
   });
   return res;
 }
@@ -321,7 +321,7 @@ export async function processTimeouts(db, nowMs) {
       await db.prepare('UPDATE draft_sessions SET reminded_at = ? WHERE id = ?').bind(String(stage), s.id).run();
       await queueNotification(db, {
         kind: 'remind', dedupeKey: `remind:${s.id}:${s.current_round}:${s.current_team_id}:${stage}`,
-        sendAfter: nextActiveTime(nowMs, pauseOf(season)), teamId: s.current_team_id,
+        sendAfter: nowMs, teamId: s.current_team_id,
         text: `【${s.label}】${t.name} の締切まで残り${stage === 60 ? '1時間' : '30分'}です（締切 ${fmtJst(deadline)}）`,
       });
     }
