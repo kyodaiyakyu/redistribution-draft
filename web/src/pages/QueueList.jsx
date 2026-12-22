@@ -4,7 +4,7 @@ import { npbStyle } from '../api.js';
 const TEAMS = { g: '巨人', t: '阪神', c: '広島', d: '中日', s: 'ヤクルト', db: 'DeNA', h: 'ソフトバンク', f: '日本ハム', e: '楽天', m: 'ロッテ', b: 'オリックス', l: '西武' };
 
 /**
- * 指名候補リスト。並べ替えは「つかんでドラッグ」「↑↓」「先頭へ／末尾へ」「順位を数字で指定」のどれでもできる。
+ * 指名候補リスト。並べ替えは「つかんでドラッグ」「↑↓」「順位の数字を選んで移動」のどれでもできる。
  * 変更はそのつど保存し、保存に失敗したら元の並びに戻す。直前の変更は「元に戻す」で戻せる。
  * 候補が読み込めていない間は編集できない（空の状態で上書きして消してしまわないため）。
  */
@@ -57,27 +57,23 @@ export default function QueueList({ queue, byId, loaded, onSave }) {
 
   if (!loaded) return <p className="muted">候補リストを読み込み中…（読み込めるまで編集できません）</p>;
   return (<div className="qlist">
-    <div className="row qhead"><span>{queue.length}人</span>
-      <button className="sub" disabled={!prev} onClick={undo}>直前の変更を元に戻す</button></div>
+    <div className="qhead"><span><b>{queue.length}人</b>　⠿でドラッグ／順位の数字で移動</span>
+      <button className="sub" disabled={!prev} onClick={undo}>元に戻す</button></div>
     {err && <p className="err">{err}</p>}
-    {!queue.length && <p className="muted">候補がありません。上の選手一覧の「候補に追加」で登録します。</p>}
+    {!queue.length && <p className="muted">候補がありません。選手一覧の「候補に追加」で登録します。</p>}
     <ol className="qol" ref={listRef}>
       {items.map((id, i) => { const p = byId[id]; const idx = queue.indexOf(id); const dragging = drag && queue[drag.from] === id; return (
         <li key={id} data-qi={i} className={`qitem${dragging ? ' dragging' : ''}${p?.drafted_by ? ' gone' : ''}`}>
           <span className="qgrip" title="ドラッグで並べ替え" onPointerDown={(e) => down(e, idx)}>⠿</span>
-          <span className="qno">{i + 1}</span>
-          <span className="qname"><b>{p?.name || id}</b> <small>{p ? `${p.position || ''}${p.role ? `/${p.role}` : ''}` : ''}</small></span>
-          <span className="qteam" style={p ? npbStyle(p.npb_team_code) : {}}>{p ? (TEAMS[p.npb_team_code] || '') : ''}</span>
-          {p?.drafted_by && <span className="qgone">指名済（自動指名では飛ばされます）</span>}
-          <span className="qbtns">
-            <button className="sub" title="先頭へ" disabled={!idx} onClick={() => move(idx, 0)}>⤒</button>
-            <button className="sub" title="1つ上へ" disabled={!idx} onClick={() => move(idx, idx - 1)}>↑</button>
-            <button className="sub" title="1つ下へ" disabled={idx === queue.length - 1} onClick={() => move(idx, idx + 1)}>↓</button>
-            <button className="sub" title="末尾へ" disabled={idx === queue.length - 1} onClick={() => move(idx, queue.length - 1)}>⤓</button>
-            <select className="qjump" value="" title="順位を指定して移動" onChange={(e) => { if (e.target.value) move(idx, Number(e.target.value) - 1); }}>
-              <option value="">順位…</option>{queue.map((_, k) => <option key={k} value={k + 1} disabled={k === idx}>{k + 1}位へ</option>)}</select>
-            <button className="sub" onClick={() => remove(id)}>削除</button>
-          </span>
+          <select className="qno" value={i + 1} aria-label={`${p?.name || id}の順位`} onChange={(e) => move(idx, Number(e.target.value) - 1)}>
+            {queue.map((_, k) => <option key={k} value={k + 1}>{k + 1}</option>)}</select>
+          <span className="qname"><b>{p?.name || id}</b>
+            {p && <small>{p.position}{p.role ? `/${p.role}` : ''}</small>}
+            {p && TEAMS[p.npb_team_code] && <span className="qteam" style={npbStyle(p.npb_team_code)}>{TEAMS[p.npb_team_code]}</span>}
+            {p?.drafted_by && <span className="qgone" title="自動指名では飛ばされます">指名済</span>}</span>
+          <button className="sub qb" aria-label="1つ上へ" disabled={!idx} onClick={() => move(idx, idx - 1)}>↑</button>
+          <button className="sub qb" aria-label="1つ下へ" disabled={idx === queue.length - 1} onClick={() => move(idx, idx + 1)}>↓</button>
+          <button className="sub qb qdel" aria-label={`${p?.name || id}を候補から削除`} onClick={() => remove(id)}>✕</button>
         </li>); })}
     </ol>
   </div>);

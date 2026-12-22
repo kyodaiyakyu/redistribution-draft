@@ -78,7 +78,6 @@ export default function Play() {
           {myTurn && <button onClick={() => confirm(`${p.name} を指名しますか？`) && run(() => api(`/api/sessions/${active.id}/pick`, { method: 'POST', body: { season_player_id: p.id } }), `${p.name}を指名しました`)}>指名</button>}
           <button className="sub" disabled={queueSid !== active.id || queue.includes(p.id)} onClick={() => run(() => saveQueue([...queue, p.id]), `${p.name}を候補に追加しました（${queue.length + 1}番目）`)}>{queue.includes(p.id) ? '候補済' : '候補に追加'}</button></>)} />
       <h3>指名候補リスト（上から順に自動指名）</h3>
-      <p className="muted">つかんでドラッグ、または ↑↓・先頭へ・末尾へ・順位指定で並べ替えできます。変更はすぐ保存され、「元に戻す」で直前の状態に戻せます。</p>
       <QueueList queue={queue} byId={byId} loaded={queueSid === active.id} onSave={saveQueue} />
     </>))}
     <hr style={{ margin: '24px 0', border: 0, borderTop: '1px solid var(--line)' }} />
