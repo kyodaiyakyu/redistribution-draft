@@ -2,6 +2,7 @@ import Lineup from './Lineup.jsx';
 import ProxyNominate from './ProxyNominate.jsx';
 import PushSettings from './PushSettings.jsx';
 import QueueList from './QueueList.jsx';
+import DiscordIds from './DiscordIds.jsx';
 import { usePlayers } from '../playerStore.js';
 import React, { useEffect, useState, useCallback } from 'react';
 import { api, setToken, getToken, fmtTime } from '../api.js';
@@ -53,10 +54,9 @@ export default function Play() {
     <div className="card row"><b>{me.team.name}</b>
       <button className="sub" onClick={async () => { await api('/api/logout', { method: 'POST' }); setToken(null); loadMe(); }}>ログアウト</button>
       <span>自動指名: </span>
-      <select value={me.team.auto_mode} onChange={(e) => run(async () => { await api('/api/me/settings', { method: 'PUT', body: { auto_mode: e.target.value, discord_user_id: me.team.discord_user_id } }); await loadMe(); })}>
-        <option value="queue_then_pass">時間切れ→候補順に自動指名</option><option value="pass">時間切れ→パス</option></select>
-      <input placeholder="Discord ユーザーID(任意)" defaultValue={me.team.discord_user_id || ''}
-        onBlur={(e) => run(async () => { await api('/api/me/settings', { method: 'PUT', body: { auto_mode: me.team.auto_mode, discord_user_id: e.target.value } }); await loadMe(); })} /></div>
+      <select value={me.team.auto_mode} onChange={(e) => run(async () => { await api('/api/me/settings', { method: 'PUT', body: { auto_mode: e.target.value } }); await loadMe(); })}>
+        <option value="queue_then_pass">時間切れ→候補順に自動指名</option><option value="pass">時間切れ→パス</option></select></div>
+    <DiscordIds value={me.team.discord_user_id} onChanged={loadMe} />
     <PushSettings />
     {msg && <p>{msg}</p>}
     {active && (<>

@@ -311,3 +311,10 @@ table.lt select{width:100%;max-width:100%;box-sizing:border-box}
 table.lt{display:table;max-width:none;overflow:visible;font-size:13px}
 table.lt select{min-width:0;min-height:34px;font-size:14px;padding:2px 2px}
 table.lt th,table.lt td{white-space:nowrap}
+
+/* Discordのメンション先（複数人） */
+.dids{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;padding:0;list-style:none}
+.dids li{display:flex;align-items:center;gap:6px;border:1px solid var(--line,#d6d9e0);border-radius:999px;padding:2px 4px 2px 12px;background:#fff;font-size:13px}
+.dids button{min-height:28px;padding:0 10px}
+.dadd{display:flex;gap:6px;flex-wrap:wrap}
+.dadd input{flex:1 1 200px;max-width:320px}

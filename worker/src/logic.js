@@ -159,3 +159,12 @@ export function normalizeName(s) {
     .replace(/瀨/g, '瀬').replace(/邊/g, '辺').replace(/邉/g, '辺').replace(/齋/g, '斎').replace(/齊/g, '斉')
     .toLowerCase();
 }
+
+/**
+ * Discordのメンション先。1チームで複数人登録できる（season_teams.discord_user_id にカンマ区切りで保存）。
+ * 「123…」「<@123…>」のどちらでも、区切りはカンマ・読点・空白・改行のどれでもよい。
+ */
+export function parseDiscordIds(value) {
+  const ids = String(value ?? '').split(/[\s,、，]+/).map((x) => x.replace(/^<@!?/, '').replace(/>$/, '')).filter((x) => /^\d+$/.test(x));
+  return [...new Set(ids)];
+}

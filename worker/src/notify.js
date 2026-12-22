@@ -1,4 +1,5 @@
 // 通知（Discord Webhook）。キューに積み、送信可能時刻を過ぎたものを送る
+import { parseDiscordIds } from './logic.js';
 
 // dedupeKey は `種別:セッションID:...` の形。リハーサル用シーズンのセッションなら送信せず skipped にする
 const SESSION_KEY = /^(?:start|pause|resume|turn|redo|done|pick|fin|auto|remind|bidopen|bidclose|lottery):(\d+)/;
@@ -38,7 +39,8 @@ export async function flushNotifications(env, nowMs = Date.now()) {
     let text = payload.text;
     if (payload.teamId) {
       const t = await db.prepare('SELECT discord_user_id FROM season_teams WHERE id = ?').bind(payload.teamId).first();
-      if (t?.discord_user_id) text = `<@${t.discord_user_id}> ${text}`;
+      const mentions = parseDiscordIds(t?.discord_user_id).map((id) => `<@${id}>`).join(' ');
+      if (mentions) text = `${mentions} ${text}`;
     }
     let ok = true;
     if (webhook) {

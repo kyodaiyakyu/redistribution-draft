@@ -4,7 +4,7 @@ import {
   advance, manualPick, proxyCandidate, proxyPick, voidAndRedo, finishTeam, handleTimeout, processTimeouts,
   openBidRound, submitBid, closeBidRound, resolveContest, teamsNeedingBid, voidPick, pauseOf, setFinished,
 } from './engine.js';
-import { computeDeadline, normalizeName } from './logic.js';
+import { computeDeadline, normalizeName, parseDiscordIds } from './logic.js';
 import { flushNotifications, queueNotification } from './notify.js';
 import { getVapid, endpointAllowed, fromB64u, sendPushToTeam, pushPending } from './push.js';
 import { lastHeartbeat, saveHeartbeat, getHealth, CRON_STALE_MS, ensureNotificationIndexes } from './ops.js';
@@ -368,9 +368,28 @@ app.put('/api/me/settings', requireTeam, async (c) => {
   const a = c.get('auth');
   const b = await c.req.json();
   const mode = b.auto_mode === 'pass' ? 'pass' : 'queue_then_pass';
-  await c.env.DB.prepare('UPDATE season_teams SET auto_mode = ?, discord_user_id = ? WHERE id = ?')
-    .bind(mode, b.discord_user_id ? String(b.discord_user_id).trim() : null, a.season_team_id).run();
+  // Discord ID はここでは変えない（下の /api/me/discord で1件ずつ追加・削除する。古い画面からの上書きも防ぐ）
+  await c.env.DB.prepare('UPDATE season_teams SET auto_mode = ? WHERE id = ?').bind(mode, a.season_team_id).run();
   return c.json({ ok: true });
+});
+
+// Discordのメンション先の追加・削除。チームの何人かが同時に操作しても、互いの登録を消さないよう1件ずつ反映する
+const MAX_DISCORD_IDS = 10;
+app.post('/api/me/discord', requireTeam, async (c) => {
+  const a = c.get('auth');
+  const b = await c.req.json();
+  const db = c.env.DB;
+  const row = await db.prepare('SELECT discord_user_id FROM season_teams WHERE id = ?').bind(a.season_team_id).first();
+  let ids = parseDiscordIds(row?.discord_user_id);
+  if (b.remove) ids = ids.filter((x) => x !== String(b.remove));
+  if (b.add) {
+    const added = parseDiscordIds(b.add);
+    if (!added.length || added.some((x) => x.length < 15 || x.length > 21)) throw new AppError('Discord ユーザーIDは、17〜20桁ほどの数字です（ユーザー名ではありません）');
+    ids = [...new Set([...ids, ...added])];
+    if (ids.length > MAX_DISCORD_IDS) throw new AppError(`Discord IDは${MAX_DISCORD_IDS}人まで登録できます`);
+  }
+  await db.prepare('UPDATE season_teams SET discord_user_id = ? WHERE id = ?').bind(ids.join(',') || null, a.season_team_id).run();
+  return c.json({ ids });
 });
 
 // ===== 管理者 =====
