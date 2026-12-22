@@ -8,7 +8,7 @@ const TEAMS = { g: '巨人', t: '阪神', c: '広島', d: '中日', s: 'ヤク�
  * 変更はそのつど保存し、保存に失敗したら元の並びに戻す。直前の変更は「元に戻す」で戻せる。
  * 候補が読み込めていない間は編集できない（空の状態で上書きして消してしまわないため）。
  */
-export default function QueueList({ queue, byId, loaded, onSave }) {
+export default function QueueList({ queue, byId, loaded, onSave, pickLabel, onPick }) {
   const [drag, setDrag] = useState(null); // { from, order }
   const [prev, setPrev] = useState(null); // 元に戻す用
   const [err, setErr] = useState('');
@@ -71,6 +71,7 @@ export default function QueueList({ queue, byId, loaded, onSave }) {
             {p && <small>{p.position}{p.role ? `/${p.role}` : ''}</small>}
             {p && TEAMS[p.npb_team_code] && <span className="qteam" style={npbStyle(p.npb_team_code)}>{TEAMS[p.npb_team_code]}</span>}
             {p?.drafted_by && <span className="qgone" title="自動指名では飛ばされます">指名済</span>}</span>
+          {pickLabel && <button className="qpick" disabled={!p || !!p.drafted_by} onClick={() => onPick(p)}>{pickLabel}</button>}
           <button className="sub qb" aria-label="1つ上へ" disabled={!idx} onClick={() => move(idx, idx - 1)}>↑</button>
           <button className="sub qb" aria-label="1つ下へ" disabled={idx === queue.length - 1} onClick={() => move(idx, idx + 1)}>↓</button>
           <button className="sub qb qdel" aria-label={`${p?.name || id}を候補から削除`} onClick={() => remove(id)}>✕</button>

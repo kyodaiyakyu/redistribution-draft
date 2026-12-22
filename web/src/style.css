@@ -322,3 +322,4 @@ table.lt th,table.lt td{white-space:nowrap}
 .dids button{min-height:28px;padding:0 10px}
 .dadd{display:flex;gap:6px;flex-wrap:wrap}
 .dadd input{flex:1 1 200px;max-width:320px}
+.qitem button.qpick{min-height:32px;padding:0 10px;font-size:13px;white-space:nowrap}
