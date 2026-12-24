@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   orderForRound, computeDeadline, isInPause, findNextTurn,
-  decideAutoAction, validateManualPick, tallyBids, normalizeName, nextActiveTime,
+  decideAutoAction, validateManualPick, tallyBids, normalizeName, nextActiveTime, activeMs,
 } from '../src/logic.js';
 
 const jst = (s) => Date.parse(s + '+09:00');
@@ -111,5 +111,13 @@ describe('1位入札集計・名寄せ', () => {
     expect(normalizeName('笠原 祥太郎')).toBe(normalizeName('笠原祥太郎'));
     expect(normalizeName('髙橋宏斗')).toBe(normalizeName('高橋宏斗'));
     expect(normalizeName('R.マルティネス')).toBe(normalizeName('Ｒ．マルティネス'));
+  });
+});
+
+describe('activeMs', () => {
+  const pause = { enabled: true, start: '00:00', end: '06:00' };
+  const at = (s) => Date.parse(`${s}+09:00`);
+  it('進行停止の時間を除いて数える', () => {
+    expect(activeMs(at('2026-12-24T23:00:00'), at('2026-12-25T07:00:00'), pause)).toBe(2 * 3600000);
   });
 });

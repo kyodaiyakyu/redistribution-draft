@@ -66,6 +66,19 @@ export function computeDeadline(startMs, limitMin, pause) {
 }
 
 /** 停止中なら停止明けの時刻、そうでなければそのまま */
+export function activeMs(fromMs, toMs, pause) {
+  if (toMs <= fromMs) return 0;
+  if (!pause || !pause.enabled || hm(pause.start) === hm(pause.end)) return toMs - fromMs;
+  let t = fromMs, sum = 0;
+  for (let guard = 0; guard < 1000 && t < toMs; guard++) {
+    if (isInPause(t, pause)) { t = nextPauseWindow(t, pause).endMs; continue; }
+    const w = nextPauseWindow(t, pause);
+    sum += Math.min(w.startMs, toMs) - t;
+    t = w.endMs;
+  }
+  return sum;
+}
+
 export function nextActiveTime(ms, pause) {
   if (!isInPause(ms, pause)) return ms;
   return nextPauseWindow(ms, pause).endMs;

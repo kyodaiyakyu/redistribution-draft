@@ -1,6 +1,6 @@
 // ドラフト進行エンジン（D1を操作）
 import {
-  findNextTurn, computeDeadline, decideAutoAction, validateManualPick, tallyBids, nextActiveTime, isInPause,
+  findNextTurn, computeDeadline, decideAutoAction, validateManualPick, tallyBids, nextActiveTime, isInPause, activeMs,
 } from './logic.js';
 import { queueNotification } from './notify.js';
 
@@ -309,20 +309,30 @@ export async function processTimeouts(db, nowMs) {
     if (deadline <= nowMs) {
       try { out.push(await handleTimeout(db, s, nowMs)); } catch (e) { console.error('timeout error', e); }
     } else {
-      // メンション付きの締切前リマインドは「残り1時間」「残り30分」の2回（手番の開始時の通知と合わせて3回）。
-      // reminded_at には送信済みの段階('60' / '30')を入れる。制限時間がその段階以下の手番では送らない（手番の通知と同時になるため）
-      const total = deadline - Date.parse(s.turn_started_at || s.deadline_at);
+      // メンション付きの締切前リマインドは「残り時間が半分」「残り1時間」「残り30分」（手番の開始時の通知とは別）。
+      // 半分は進行停止を除いた時間で数える。半分が1時間か30分とほぼ同じ手番では、そちらの通知だけにする。
+      // reminded_at には送信済みの段階('half' / '60' / '30')をカンマ区切りで入れる。1時間・30分は、制限時間がその段階以下の手番では送らない
+      const start = Date.parse(s.turn_started_at || s.deadline_at);
+      const total = deadline - start;
       const remain = deadline - nowMs;
-      // 旧形式(送信時刻)が入っている手番は60分の段階を送信済みとみなす
-      const stage = remain <= 30 * 60000 && s.reminded_at !== '30' && total > 30 * 60000 ? 30
-        : remain > 30 * 60000 && remain <= 60 * 60000 && !s.reminded_at && total > 60 * 60000 ? 60 : 0;
+      const sent = s.reminded_at ? String(s.reminded_at).split(',') : [];
+      const fixed = sent.filter((x) => x !== 'half'); // 旧形式(送信時刻)が入っている手番は60分の段階を送信済みとみなす
+      let stage = remain <= 30 * 60000 && !fixed.includes('30') && total > 30 * 60000 ? '30'
+        : remain > 30 * 60000 && remain <= 60 * 60000 && !fixed.length && total > 60 * 60000 ? '60' : '';
+      if (!stage && !sent.includes('half')) {
+        const pause = pauseOf(season);
+        const half = activeMs(start, deadline, pause) / 2;
+        const sameAsFixed = [30, 60].some((m) => Math.abs(half - m * 60000) <= 2 * 60000 && total > m * 60000);
+        if (!sameAsFixed && half > 0 && activeMs(nowMs, deadline, pause) <= half) stage = 'half';
+      }
       if (!stage) continue;
       const t = await teamName(db, s.current_team_id);
-      await db.prepare('UPDATE draft_sessions SET reminded_at = ? WHERE id = ?').bind(String(stage), s.id).run();
+      await db.prepare('UPDATE draft_sessions SET reminded_at = ? WHERE id = ?').bind([...sent, stage].join(','), s.id).run();
+      const what = { half: '残り時間が半分になりました', 60: '締切まで残り1時間です', 30: '締切まで残り30分です' }[stage];
       await queueNotification(db, {
         kind: 'remind', dedupeKey: `remind:${s.id}:${s.current_round}:${s.current_team_id}:${stage}`,
         sendAfter: nowMs, teamId: s.current_team_id,
-        text: `【${s.label}】${t.name} の締切まで残り${stage === 60 ? '1時間' : '30分'}です（締切 ${fmtJst(deadline)}）`,
+        text: `【${s.label}】${t.name} の${what}（締切 ${fmtJst(deadline)}）`,
       });
     }
   }
@@ -453,7 +463,7 @@ export async function voidAndRedo(db, pickId, actor, nowMs) {
   for (const x of [pick, ...later]) {
     stmts.push(db.prepare('UPDATE picks SET voided = 1 WHERE id = ?').bind(x.id));
     // やり直した手番の通知が「送信済みの重複」として握りつぶされないよう、この手番の指名・自動・リマインド通知の記録を消す
-    stmts.push(db.prepare('DELETE FROM notification_logs WHERE dedupe_key IN (?, ?, ?, ?, ?)').bind(`pick:${session.id}:${x.round}:${x.season_team_id}`, `auto:${session.id}:${x.round}:${x.season_team_id}`, `remind:${session.id}:${x.round}:${x.season_team_id}`, `remind:${session.id}:${x.round}:${x.season_team_id}:60`, `remind:${session.id}:${x.round}:${x.season_team_id}:30`));
+    stmts.push(db.prepare('DELETE FROM notification_logs WHERE dedupe_key IN (?, ?, ?, ?, ?, ?)').bind(`pick:${session.id}:${x.round}:${x.season_team_id}`, `auto:${session.id}:${x.round}:${x.season_team_id}`, `remind:${session.id}:${x.round}:${x.season_team_id}`, `remind:${session.id}:${x.round}:${x.season_team_id}:60`, `remind:${session.id}:${x.round}:${x.season_team_id}:30`, `remind:${session.id}:${x.round}:${x.season_team_id}:half`));
     if (x.method === 'pass_limit') {
       stmts.push(db.prepare(`UPDATE team_session_states SET finished = 0, finished_reason = NULL WHERE session_id = ? AND season_team_id = ? AND finished_reason = 'limit70'`).bind(session.id, x.season_team_id));
     }
